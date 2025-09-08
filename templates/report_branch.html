@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}تقرير الفرع{% endblock %}
+{% block content %}
+<div class="card">
+  <form method="get">
+    <label>اختر الفرع</label>
+    <select name="branch" onchange="this.form.submit()">
+      {% for b in branches %}
+        <option value="{{ b }}" {% if b == selected_branch %}selected{% endif %}>{{ b }}</option>
+      {% endfor %}
+    </select>
+    <div class="row" style="margin-top:8px">
+      <div>
+        <label>التاريخ</label>
+        <input type="date" name="date" value="{{ selected_date }}" onchange="this.form.submit()" />
+      </div>
+    </div>
+  </form>
+  <div style="margin-top:10px; display:flex; gap:8px">
+    {% if selected_branch %}
+      <a class="btn" href="#" id="printBtn">طباعة</a>
+      <a class="btn primary no-print" href="{{ url_for('report_branch_export', branch=selected_branch, date=selected_date) }}">تصدير CSV</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <h3 class="section-title">الفاتورة التفصيلية — {{ selected_branch or 'لا يوجد' }} — {{ selected_date }}</h3>
+  {% if grouped %}
+    {% for cat, items in grouped.items() %}
+      <h4 style="margin:8px 0">تصنيف: {{ cat }}</h4>
+      <div class="list">
+        {% for r in items %}
+          <div class="product" style="justify-content:space-between">
+            <div>{{ r.product_name }}</div>
+            <div class="muted">كمية: {{ r.total_qty }}</div>
+            <div>{{ '%.2f'|format(r.total_amount or 0) }} د.ل</div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="divider"></div>
+    {% endfor %}
+    <div style="display:flex; justify-content:space-between; font-weight:700">
+      <div>الإجمالي</div>
+      <div class="muted">الكمية: {{ totals.grand_qty }}</div>
+      <div>{{ '%.2f'|format(totals.grand_total or 0) }} د.ل</div>
+    </div>
+  {% else %}
+    <div class="muted">لا توجد بيانات لهذا الفرع</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const btn = document.getElementById('printBtn');
+  if (btn) {
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      window.print();
+    });
+  }
+</script>
+{% endblock %}
+
+

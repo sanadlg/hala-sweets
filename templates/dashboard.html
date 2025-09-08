@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}لوحة المصنع{% endblock %}
+{% block content %}
+<div class="grid">
+  <div class="card">
+    <h3 class="section-title">أحدث الطلبات</h3>
+    <div id="recent" class="list">
+      {% for o in recent_orders %}
+        <div class="product" style="justify-content:space-between">
+          <div>
+            <div><strong>#{{ o.id }}</strong> — {{ o.branch_name }}</div>
+            <div class="muted">{{ o.created_at }}</div>
+          </div>
+          <div class="muted">{{ o.items_count }} صنف</div>
+        </div>
+      {% else %}
+        <div class="muted">لا توجد طلبات بعد</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <audio id="ding" preload="auto">
+    <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg">
+  </audio>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const evt = new EventSource('/events');
+  evt.onmessage = async (e) => {
+    try {
+      const payload = JSON.parse(e.data);
+      if (payload.type === 'new_order') {
+        document.getElementById('ding').play().catch(()=>{});
+        const r = await fetch(`/api/orders/${payload.order_id}`);
+        if (r.ok) {
+          const data = await r.json();
+          const div = document.createElement('div');
+          div.className = 'product';
+          div.style.justifyContent = 'space-between';
+          div.innerHTML = `
+            <div>
+              <div><strong>#${data.order.id}</strong> — ${data.order.branch_name}</div>
+              <div class="muted">${data.order.created_at}</div>
+            </div>
+            <div class="muted">${data.items.length} صنف</div>
+          `;
+          const holder = document.getElementById('recent');
+          holder.prepend(div);
+        }
+      }
+    } catch (err) {}
+  };
+</script>
+{% endblock %}
+
+
