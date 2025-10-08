@@ -1,0 +1,513 @@
+{% extends 'base.html' %}
+{% block title %}لوحة تحكم نقطة البيع - {{ pos_user.full_name }}{% endblock %}
+{% block content %}
+<div class="container">
+  <!-- Header -->
+  <div class="app-header">
+    <div>
+      <h1 style="margin: 0; color: var(--text);">💳 مرحباً {{ pos_user.full_name }}</h1>
+      <p style="margin: 4px 0 0 0; color: var(--muted);">نظام نقاط البيع - {{ selected_date }}</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <a href="{{ url_for('pos_logout') }}" class="btn" style="background: var(--danger); color: white; text-decoration: none;">
+        تسجيل خروج
+      </a>
+    </div>
+  </div>
+
+  <!-- Flash Messages -->
+  <div class="flash-wrapper">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Split Layout: Right customers list + Left selected customer's items -->
+  <div class="split-layout" style="display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start;">
+    <!-- Right Pane: Customers and date filter -->
+    <div>
+      <div class="card" style="margin-bottom: 16px;">
+        <div style="display:flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <h3 style="margin: 0; color: var(--text); display: flex; align-items: center; gap: 8px;">
+            <span>🗓️</span>
+            فلاتر التاريخ
+          </h3>
+          <input id="posDateFilter" type="date" value="{{ selected_date }}" style="padding: 8px; border: 1px solid var(--border); border-radius: 6px;">
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin: 0 0 12px 0; color: var(--text); display: flex; align-items: center; gap: 8px;">
+          <span>👥</span>
+          زبائن اليوم
+          <span id="customersCount" style="background: var(--primary); color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.8em; margin-right: auto;">0</span>
+        </h3>
+        <div id="customersList" class="list" style="max-height: 60vh; overflow-y: auto;">
+          <div style="text-align:center; color: var(--muted); padding: 20px;">جاري التحميل...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left Pane: Details -->
+    <div>
+      <!-- Customer Items (loaded by selecting a customer) -->
+      <div class="card">
+        <h3 id="customerItemsTitle" style="margin: 0 0 12px 0; color: var(--text); display:flex; align-items:center; gap:8px;">
+          📦 تفاصيل الأصناف المستلمة
+        </h3>
+        <div id="customerItemsContainer">
+            <div style="text-align:center; color: var(--muted); padding: 16px;">اختر زبوناً من القائمة اليمنى لعرض تفاصيل أصنافه</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Invoice Creation Modal -->
+<div id="invoiceModal" class="modal" style="display: none;">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 style="margin: 0; color: var(--text);">💳 إنشاء فاتورة جديدة</h2>
+      <span class="close" onclick="closeInvoiceModal()">&times;</span>
+    </div>
+    <div id="invoiceContent">
+      <div style="text-align: center; padding: 40px;">
+        <div style="font-size: 2em; margin-bottom: 16px;">⏳</div>
+        <p>جاري تحميل البيانات...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.status-paid {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* Modal Styles */
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+  background-color: white;
+  margin: 5% auto;
+  padding: 20px;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid var(--border);
+}
+
+.close {
+  color: var(--muted);
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.close:hover {
+  color: var(--danger);
+}
+
+.payment-method {
+  display: flex;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.payment-option {
+  flex: 1;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.payment-option.selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: white;
+}
+
+.payment-option:hover {
+  border-color: var(--primary);
+}
+</style>
+
+<script>
+let currentOrderId = null;
+let currentCustomerId = null;
+
+function createInvoice(orderId, customerName, totalAmount) {
+  currentOrderId = orderId;
+  
+  const modal = document.getElementById('invoiceModal');
+  const content = document.getElementById('invoiceContent');
+  
+  content.innerHTML = `
+    <div style="margin-bottom: 20px;">
+      <h4>تفاصيل الطلب</h4>
+      <p><strong>رقم الطلب:</strong> #${orderId}</p>
+      <p><strong>اسم العميل:</strong> ${customerName}</p>
+      <p><strong>المبلغ الإجمالي:</strong> ${totalAmount} د.ل</p>
+    </div>
+    
+    <div style="margin-bottom: 20px;">
+      <label><strong>طريقة الدفع:</strong></label>
+      <div class="payment-method">
+        <div class="payment-option selected" data-method="cash" onclick="selectPaymentMethod('cash')">
+          <div style="font-size: 1.5em; margin-bottom: 8px;">💵</div>
+          <div>نقدي</div>
+        </div>
+        <div class="payment-option" data-method="credit" onclick="selectPaymentMethod('credit')">
+          <div style="font-size: 1.5em; margin-bottom: 8px;">📋</div>
+          <div>آجل</div>
+        </div>
+      </div>
+    </div>
+    
+    <div style="margin-bottom: 20px;">
+      <label for="notes"><strong>ملاحظات (اختياري):</strong></label>
+      <textarea id="notes" rows="3" style="width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 8px; font-size: 1em; resize: vertical;" placeholder="أي ملاحظات إضافية..."></textarea>
+    </div>
+    
+    <div style="display: flex; gap: 12px; justify-content: flex-end;">
+      <button onclick="closeInvoiceModal()" class="btn" style="background: var(--muted); color: white;">
+        إلغاء
+      </button>
+      <button onclick="submitInvoice()" class="btn primary">
+        💳 إنشاء الفاتورة
+      </button>
+    </div>
+  `;
+  
+  modal.style.display = 'block';
+}
+
+function selectPaymentMethod(method) {
+  document.querySelectorAll('.payment-option').forEach(option => {
+    option.classList.remove('selected');
+  });
+  document.querySelector(`[data-method="${method}"]`).classList.add('selected');
+}
+
+function submitInvoice() {
+  const paymentMethod = document.querySelector('.payment-option.selected').dataset.method;
+  const notes = document.getElementById('notes').value;
+  
+  fetch(`/pos/orders/${currentOrderId}/create-invoice`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      payment_method: paymentMethod,
+      notes: notes
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      alert('تم إنشاء الفاتورة بنجاح!');
+      location.reload();
+    } else {
+      alert('حدث خطأ: ' + data.message);
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('حدث خطأ في إنشاء الفاتورة: ' + error.message);
+  });
+}
+
+function processPayment(invoiceId, status) {
+  const actionText = status === 'paid' ? 'تأكيد الدفع' : 'إلغاء الفاتورة';
+  const confirmMessage = status === 'paid' 
+    ? `هل تريد تأكيد دفع هذه الفاتورة؟`
+    : `هل تريد إلغاء هذه الفاتورة؟`;
+    
+  if (confirm(confirmMessage)) {
+    fetch(`/pos/invoices/${invoiceId}/process-payment`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        payment_status: status
+      })
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        alert(data.message);
+        
+        // Auto print invoice if available
+        if (data.auto_print && data.print_url) {
+          setTimeout(() => {
+            window.open(data.print_url, '_blank');
+          }, 500);
+        }
+        
+        location.reload();
+      } else {
+        alert('حدث خطأ: ' + data.message);
+      }
+    })
+    .catch(error => {
+      alert('حدث خطأ: ' + error);
+    });
+  }
+}
+
+function closeInvoiceModal() {
+  document.getElementById('invoiceModal').style.display = 'none';
+  currentOrderId = null;
+}
+
+function viewDailyInvoice(userId, userName) {
+  window.open(`/pos/daily-invoice/${userId}`, '_blank');
+}
+
+// Load customer items
+document.addEventListener('click', function(e) {
+  const item = e.target.closest('.customer-item');
+  if (!item) return;
+  const userId = item.getAttribute('data-user-id');
+  document.querySelectorAll('.customer-item').forEach(el => el.classList.remove('selected'));
+  item.classList.add('selected');
+  const dateVal = document.getElementById('posDateFilter').value;
+  loadCustomerItems(userId, dateVal);
+});
+
+document.getElementById('posDateFilter').addEventListener('change', function() {
+  // If a customer is selected, reload its data for new date
+  const dateVal = this.value;
+  currentCustomerId = null; // Reset selection
+  document.querySelectorAll('.customer-item').forEach(el => el.classList.remove('selected'));
+  const container = document.getElementById('customerItemsContainer');
+  container.innerHTML = '<div style="text-align:center; color: var(--muted); padding: 16px;">اختر زبوناً من القائمة اليمنى لعرض تفاصيل أصنافه</div>';
+  refreshCustomers();
+});
+
+function loadCustomerItems(userId, dateStr) {
+  currentCustomerId = userId;
+  const container = document.getElementById('customerItemsContainer');
+  const title = document.getElementById('customerItemsTitle');
+  container.innerHTML = `<div style="text-align:center; padding: 24px;">جاري التحميل...</div>`;
+  fetch(`/pos/api/customer-items?user_id=${userId}&date=${encodeURIComponent(dateStr)}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) {
+        container.innerHTML = `<div style="color: var(--danger);">${data.message || 'خطأ في جلب البيانات'}</div>`;
+        return;
+      }
+      const items = data.items || [];
+      if (items.length === 0) {
+        container.innerHTML = `<div style="text-align:center; color: var(--muted); padding: 16px;">لا توجد أصناف لهذا الزبون في هذا اليوم</div>`;
+        return;
+      }
+      // Build table
+      let rows = '';
+      items.forEach(it => {
+        rows += `<tr>
+          <td style="padding:8px; border-bottom:1px solid var(--border);">${it.product_name}${it.variant_name ? ' - ' + it.variant_name : ''}${it.size ? ' ('+it.size+')' : ''}</td>
+          <td style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">${it.required_quantity}</td>
+          <td style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">${it.received_quantity}</td>
+          <td style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">${it.difference_quantity}</td>
+          <td style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">${(it.unit_price || 0).toFixed(2)}</td>
+          <td style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">${(it.line_total || 0).toFixed(2)}</td>
+        </tr>`;
+      });
+      const total = (data.total_amount || 0).toFixed(2);
+      container.innerHTML = `
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background: var(--light-bg);">
+                <th style="padding:8px; text-align:right; border-bottom:1px solid var(--border);">المنتج</th>
+                <th style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">المطلوب</th>
+                <th style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">المستلم</th>
+                <th style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">الفرق</th>
+                <th style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">سعر الوحدة</th>
+                <th style="padding:8px; text-align:center; border-bottom:1px solid var(--border);">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+            <tfoot>
+              <tr>
+                <td colspan="5" style="padding:12px; text-align:left; font-weight:700;">الإجمالي</td>
+                <td style="padding:12px; text-align:center; font-weight:700;">${total}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>`;
+    })
+    .catch(err => {
+      console.error('Error loading customer items:', err);
+      container.innerHTML = `<div style="text-align:center; color: var(--danger); padding: 16px;">حدث خطأ في تحميل البيانات</div>`;
+    });
+}
+
+function renderCustomers(customers) {
+  const container = document.getElementById('customersList');
+  const countBadge = document.getElementById('customersCount');
+  
+  if (!customers || customers.length === 0) {
+    container.innerHTML = '<div style="text-align:center; color: var(--muted); padding: 20px;">لا يوجد زبائن اليوم</div>';
+    countBadge.textContent = '0';
+    return;
+  }
+  
+  countBadge.textContent = customers.length;
+  let html = '';
+  customers.forEach(c => {
+    const selectedClass = (c.user_id === currentCustomerId) ? ' selected' : '';
+    const isClosed = c.invoice_closed_date ? true : false;
+    const buttonText = isClosed ? '🖨️ طباعة' : '🔒 إغلاق الفاتورة';
+    const buttonStyle = isClosed ? 'background: #10b981; color: white;' : 'background: #ef4444; color: white;';
+    
+    html += `
+      <div class="customer-item${selectedClass}" data-user-id="${c.user_id}" style="padding: 10px; border-radius: 8px; background: var(--light-bg); margin-bottom: 8px; cursor: pointer; border-right: 4px solid ${isClosed ? '#10b981' : 'var(--primary)'}; transition: all 0.2s;">
+        <div style="display:flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight:700; color: var(--text);">
+              ${c.customer_name}
+              ${isClosed ? '<span style="background: #10b981; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; margin-right: 4px;">مغلقة</span>' : ''}
+            </div>
+            <div style="color: var(--muted); font-size: .85em;">
+              ${c.orders_count} طلب • مستلم ${c.total_received_qty || 0} • فرق ${c.total_diff_qty || 0}
+            </div>
+          </div>
+          <div style="display: flex; gap: 4px;">
+            <button class="btn" onclick="event.stopPropagation(); openPayDebt(${c.user_id})" style="font-size: .8em; white-space: nowrap; background: #f59e0b; color: white;" title="دفع دين">
+              💰
+            </button>
+            <button class="btn" onclick="event.stopPropagation(); openDailyInvoice(${c.user_id}, ${isClosed})" style="font-size: .8em; white-space: nowrap; ${buttonStyle}">${buttonText}</button>
+          </div>
+        </div>
+      </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function refreshCustomers() {
+  const dateVal = document.getElementById('posDateFilter').value;
+  const container = document.getElementById('customersList');
+  
+  fetch(`/pos/api/customers-today?date=${encodeURIComponent(dateVal)}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) {
+        container.innerHTML = `<div style="text-align:center; color: var(--danger); padding: 20px;">خطأ: ${data.message || 'فشل تحميل البيانات'}</div>`;
+        return;
+      }
+      renderCustomers(data.customers || []);
+    })
+    .catch(err => {
+      console.error('Error fetching customers:', err);
+      container.innerHTML = '<div style="text-align:center; color: var(--danger); padding: 20px;">حدث خطأ في الاتصال بالخادم</div>';
+    });
+}
+
+// Initial render from server-rendered context
+document.addEventListener('DOMContentLoaded', function() {
+  // Seed initial customers from template context if present
+  try {
+    const initial = {{ (customers_today|tojson)|safe }};
+    renderCustomers(initial);
+  } catch (e) {
+    refreshCustomers();
+  }
+  // Start polling every 10 seconds
+  setInterval(function() {
+    refreshCustomers();
+    if (currentCustomerId) {
+      const dateVal = document.getElementById('posDateFilter').value;
+      loadCustomerItems(currentCustomerId, dateVal);
+    }
+  }, 10000);
+});
+
+function openDailyInvoice(userId, isClosed) {
+  const dateVal = document.getElementById('posDateFilter').value;
+  if (isClosed) {
+    // إذا كانت الفاتورة مغلقة، فتح صفحة الطباعة مباشرة
+    window.open(`/pos/daily-invoice/${userId}/print?date=${encodeURIComponent(dateVal)}`, '_blank');
+  } else {
+    // إذا لم تكن مغلقة، فتح صفحة الفاتورة للإغلاق
+    window.open(`/pos/daily-invoice/${userId}?date=${encodeURIComponent(dateVal)}`, '_blank');
+  }
+}
+
+function openPayDebt(userId) {
+  // فتح صفحة دفع الدين
+  window.open(`/pos/customer/${userId}/pay-debt`, '_blank', 'width=1000,height=800');
+}
+
+// Close modal when clicking outside of it
+window.onclick = function(event) {
+  const modal = document.getElementById('invoiceModal');
+  if (event.target == modal) {
+    closeInvoiceModal();
+  }
+}
+</script>
+
+<style>
+.customer-item.selected {
+  outline: 2px solid var(--primary);
+  background: #eef6ff !important;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.2);
+}
+
+.customer-item:hover {
+  background: #f5f5f5 !important;
+  transform: translateX(-2px);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+</style>
+{% endblock %}

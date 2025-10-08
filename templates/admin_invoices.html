@@ -1,0 +1,179 @@
+{% extends 'admin_base.html' %}
+{% block title %}إدارة الفواتير{% endblock %}
+{% block admin_content %}
+<div class="card">
+  <h2 style="display: flex; align-items: center; gap: 12px;">
+    <span style="font-size: 1.5em;">🧾</span>
+    إدارة الفواتير
+  </h2>
+  
+  <!-- Filter Section -->
+  <div style="display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; align-items: end;">
+    <div>
+      <label>فلتر التاريخ:</label>
+      <input type="date" id="dateFilter" value="{{ selected_date }}" onchange="filterByDate()" />
+    </div>
+    <div>
+      <button onclick="exportInvoices()" class="btn" style="background: var(--success); color: white;">
+        📊 تصدير الفواتير
+      </button>
+    </div>
+  </div>
+
+  <!-- Invoices List -->
+  <div id="invoicesList">
+    {% if invoices %}
+      <div class="list">
+        {% for invoice in invoices %}
+          <div class="card" style="margin-bottom: 12px; padding: 16px; border-right: 4px solid {% if invoice.payment_status == 'paid' %}var(--success){% elif invoice.payment_status == 'cancelled' %}var(--danger){% else %}var(--warning){% endif %};">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div>
+                <h4 style="margin: 0; color: var(--text);">الفاتورة #{{ invoice.id }}</h4>
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>العميل:</strong> {{ invoice.customer_name }}
+                </p>
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>نقطة البيع:</strong> {{ invoice.pos_user_name }}
+                </p>
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>طريقة الدفع:</strong> 
+                  {% if invoice.payment_method == 'cash' %}نقدي{% else %}آجل{% endif %}
+                </p>
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>تاريخ الإنشاء:</strong> {{ invoice.created_at }}
+                </p>
+                {% if invoice.paid_at %}
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>تاريخ الدفع:</strong> {{ invoice.paid_at }}
+                </p>
+                {% endif %}
+              </div>
+              <div style="text-align: left;">
+                <div style="font-weight: 700; color: var(--primary); font-size: 1.3em; margin-bottom: 8px;">
+                  {{ invoice.total_amount }} د.ل
+                </div>
+                <div>
+                  <span class="status-badge status-{{ invoice.payment_status }}">
+                    {% if invoice.payment_status == 'paid' %}مدفوع{% elif invoice.payment_status == 'cancelled' %}ملغي{% else %}معلق{% endif %}
+                  </span>
+                </div>
+              </div>
+            </div>
+            
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+              <button onclick="viewInvoiceDetails({{ invoice.id }})" class="btn" style="font-size: 0.8em;">
+                👁️ عرض التفاصيل
+              </button>
+              <button onclick="printInvoice({{ invoice.id }})" class="btn" style="font-size: 0.8em;">
+                🖨️ طباعة
+              </button>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      
+      <!-- Summary -->
+      <div style="background: var(--light-bg); padding: 20px; border-radius: 12px; margin-top: 20px;">
+        <h4 style="margin: 0 0 16px 0; color: var(--text);">ملخص الفواتير</h4>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+          <div style="text-align: center; padding: 16px; background: white; border-radius: 8px;">
+            <div style="font-size: 2em; margin-bottom: 8px;">📊</div>
+            <div style="font-size: 1.5em; font-weight: bold; color: var(--primary);">{{ invoices|length }}</div>
+            <div style="font-size: 0.9em; color: var(--muted);">إجمالي الفواتير</div>
+          </div>
+          <div style="text-align: center; padding: 16px; background: white; border-radius: 8px;">
+            <div style="font-size: 2em; margin-bottom: 8px;">💰</div>
+            <div style="font-size: 1.5em; font-weight: bold; color: var(--success);">{{ invoices|selectattr('payment_status', 'equalto', 'paid')|list|length }}</div>
+            <div style="font-size: 0.9em; color: var(--muted);">فواتير مدفوعة</div>
+          </div>
+          <div style="text-align: center; padding: 16px; background: white; border-radius: 8px;">
+            <div style="font-size: 2em; margin-bottom: 8px;">⏳</div>
+            <div style="font-size: 1.5em; font-weight: bold; color: var(--warning);">{{ invoices|selectattr('payment_status', 'equalto', 'pending')|list|length }}</div>
+            <div style="font-size: 0.9em; color: var(--muted);">فواتير معلقة</div>
+          </div>
+          <div style="text-align: center; padding: 16px; background: white; border-radius: 8px;">
+            <div style="font-size: 2em; margin-bottom: 8px;">💵</div>
+            <div style="font-size: 1.5em; font-weight: bold; color: var(--primary);">{{ invoices|selectattr('payment_status', 'equalto', 'paid')|sum(attribute='total_amount')|round(2) }}</div>
+            <div style="font-size: 0.9em; color: var(--muted);">إجمالي المبيعات (د.ل)</div>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">🧾</div>
+        <h3>لا توجد فواتير</h3>
+        <p>لا توجد فواتير في التاريخ المحدد</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Invoice Details Modal -->
+<div id="invoiceDetailsModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; max-height: 80%; overflow-y: auto;">
+    <h3>تفاصيل الفاتورة</h3>
+    <div id="invoiceDetailsContent"></div>
+    <div style="display: flex; gap: 8px; margin-top: 16px;">
+      <button onclick="closeInvoiceDetails()" class="btn">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.status-paid {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+</style>
+
+<script>
+function filterByDate() {
+  const date = document.getElementById('dateFilter').value;
+  if (date) {
+    window.location.href = `/admin/invoices?date=${date}`;
+  }
+}
+
+function viewInvoiceDetails(invoiceId) {
+  // For now, we'll show a simple alert. In a real implementation, 
+  // you'd fetch the invoice details from the server
+  alert(`عرض تفاصيل الفاتورة #${invoiceId}\n\nسيتم تطوير هذه الميزة في التحديثات القادمة.`);
+}
+
+function printInvoice(invoiceId) {
+  // For now, we'll show a simple alert. In a real implementation, 
+  // you'd open a print-friendly page
+  alert(`طباعة الفاتورة #${invoiceId}\n\nسيتم تطوير هذه الميزة في التحديثات القادمة.`);
+}
+
+function exportInvoices() {
+  const date = document.getElementById('dateFilter').value;
+  if (date) {
+    window.open(`/admin/invoices/export?date=${date}`, '_blank');
+  } else {
+    alert('يرجى تحديد تاريخ للتصدير');
+  }
+}
+
+function closeInvoiceDetails() {
+  document.getElementById('invoiceDetailsModal').style.display = 'none';
+}
+</script>
+{% endblock %}

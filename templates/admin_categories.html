@@ -1,12 +1,17 @@
-{% extends 'base.html' %}
+{% extends 'admin_base.html' %}
 {% block title %}إدارة التصنيفات{% endblock %}
-{% block content %}
+{% block admin_content %}
 <div class="grid">
   <div class="card">
-    <h3 class="section-title">إضافة تصنيف</h3>
+    <h3 class="section-title" style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size: 1.2em;">➕</span>
+      إضافة تصنيف
+    </h3>
     <form method="post">
       <label>اسم التصنيف</label>
       <input type="text" name="name" required placeholder="مثال: أجبان" />
+      <label>الأيقونة</label>
+      <input type="text" name="icon" placeholder="مثال: 🍔" value="📦" />
       <div style="margin-top:10px">
         <button class="btn primary" type="submit">حفظ</button>
       </div>
@@ -14,14 +19,23 @@
   </div>
 
   <div class="card">
-    <h3 class="section-title">التصنيفات</h3>
+    <h3 class="section-title" style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size: 1.2em;">📂</span>
+      التصنيفات
+    </h3>
     <div class="list">
       {% for c in categories %}
         <div class="product" style="justify-content:space-between">
-          <div>{{ c.name }}</div>
-          <form method="post" action="{{ url_for('admin_delete_category', category_id=c.id) }}" onsubmit="return confirm('حذف التصنيف؟')">
-            <button class="btn danger" type="submit">حذف</button>
-          </form>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="font-size: 1.5em;">{{ c.icon or '📦' }}</div>
+            <div>{{ c.name }}</div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <a href="/admin/categories/edit/{{ c.id }}" class="btn">تعديل</a>
+            <form method="post" action="{{ url_for('admin_delete_category', category_id=c.id) }}" onsubmit="return confirm('حذف التصنيف؟')">
+              <button class="btn danger" type="submit">حذف</button>
+            </form>
+          </div>
         </div>
       {% else %}
         <div class="muted">لا توجد تصنيفات بعد</div>
@@ -29,6 +43,8 @@
     </div>
   </div>
 </div>
+
+
 {% endblock %}
 
 

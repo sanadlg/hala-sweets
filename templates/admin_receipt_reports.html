@@ -1,0 +1,243 @@
+{% extends 'admin_base.html' %}
+{% block title %}تقارير الاستلام{% endblock %}
+{% block admin_content %}
+<div class="admin-section">
+  <h2 style="color: #1f2937; margin-bottom: 24px; display: flex; align-items: center; gap: 8px;">
+    <span>📋</span>
+    تقارير الاستلام
+  </h2>
+
+  <!-- Date Filter -->
+  <div class="filter-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 24px;">
+    <form method="get" style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap;">
+      <div>
+        <label style="display: block; margin-bottom: 4px; font-weight: 500; color: #374151;">اختر التاريخ:</label>
+        <input type="date" name="date" value="{{ selected_date }}" style="padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em;">
+      </div>
+      <div>
+        <button type="submit" class="btn primary" style="padding: 8px 16px;">
+          <span>🔍</span>
+          عرض التقرير
+        </button>
+      </div>
+      <div>
+        <a href="?date={{ selected_date }}" class="btn" style="padding: 8px 16px; text-decoration: none;">
+          <span>🔄</span>
+          تحديث
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Summary Statistics -->
+  {% if summary %}
+    <div class="summary-section" style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 24px;">
+      <h3 style="color: #1f2937; margin: 0 0 20px 0; display: flex; align-items: center; gap: 8px;">
+        <span>📊</span>
+        ملخص الإحصائيات - {{ selected_date }}
+      </h3>
+      
+      <div class="summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+        <div class="summary-card" style="text-align: center; padding: 20px; background: #f0f9ff; border-radius: 8px; border: 1px solid #0ea5e9;">
+          <h4 style="margin: 0 0 8px 0; color: #0c4a6e; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>📦</span>
+            إجمالي الأصناف
+          </h4>
+          <p style="font-size: 2em; font-weight: bold; color: #0c4a6e; margin: 0;">{{ summary.total_items }}</p>
+        </div>
+        
+        <div class="summary-card" style="text-align: center; padding: 20px; background: #f0fdf4; border-radius: 8px; border: 1px solid #059669;">
+          <h4 style="margin: 0 0 8px 0; color: #047857; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>📋</span>
+            الكمية المطلوبة
+          </h4>
+          <p style="font-size: 2em; font-weight: bold; color: #047857; margin: 0;">{{ summary.total_required }}</p>
+        </div>
+        
+        <div class="summary-card" style="text-align: center; padding: 20px; background: #fef3c7; border-radius: 8px; border: 1px solid #f59e0b;">
+          <h4 style="margin: 0 0 8px 0; color: #92400e; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>✅</span>
+            الكمية المستلمة
+          </h4>
+          <p style="font-size: 2em; font-weight: bold; color: #92400e; margin: 0;">{{ summary.total_received }}</p>
+        </div>
+        
+        <div class="summary-card" style="text-align: center; padding: 20px; background: {% if (summary.total_difference or 0) > 0 %}#fef2f2{% else %}#f0fdf4{% endif %}; border-radius: 8px; border: 1px solid {% if (summary.total_difference or 0) > 0 %}#ef4444{% else %}#059669{% endif %};">
+          <h4 style="margin: 0 0 8px 0; color: {% if (summary.total_difference or 0) > 0 %}#dc2626{% else %}#047857{% endif %}; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>{% if (summary.total_difference or 0) > 0 %}⚠️{% else %}✅{% endif %}</span>
+            إجمالي الفرق
+          </h4>
+          <p style="font-size: 2em; font-weight: bold; color: {% if summary.total_difference > 0 %}#dc2626{% else %}#047857{% endif %}; margin: 0;">{{ summary.total_difference }}</p>
+        </div>
+        
+        <div class="summary-card" style="text-align: center; padding: 20px; background: #f3e8ff; border-radius: 8px; border: 1px solid #8b5cf6;">
+          <h4 style="margin: 0 0 8px 0; color: #6b21a8; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>👨‍🍳</span>
+            عدد الشيفات
+          </h4>
+          <p style="font-size: 2em; font-weight: bold; color: #6b21a8; margin: 0;">{{ summary.total_chefs }}</p>
+        </div>
+        
+        <div class="summary-card" style="text-align: center; padding: 20px; background: #fce7f3; border-radius: 8px; border: 1px solid #ec4899;">
+          <h4 style="margin: 0 0 8px 0; color: #be185d; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span>👨‍💼</span>
+            عدد المشرفين
+          </h4>
+          <p style="font-size: 2em; font-weight: bold; color: #be185d; margin: 0;">{{ summary.total_supervisors }}</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Detailed Reports -->
+  <div class="reports-section" style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+    <h3 style="color: #1f2937; margin: 0 0 20px 0; display: flex; align-items: center; gap: 8px;">
+      <span>📋</span>
+      تفاصيل الاستلامات - {{ selected_date }}
+    </h3>
+    
+    {% if reports %}
+      <div class="reports-table" style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr style="background: #f9fafb;">
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">الوقت</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">المشرف</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">الشيف</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">الزبون</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">المنتج</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">المطلوب</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">المستلم</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">الفرق</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">ملاحظات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for report in reports %}
+              <tr style="{% if report.difference_quantity > 0 %}background: #fef2f2;{% elif report.difference_quantity == 0 %}background: #f0fdf4;{% endif %}">
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-size: 0.9em; color: #6b7280;">
+                  {{ report.receipt_date[11:16] }}
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 1.1em;">👨‍💼</span>
+                    {{ report.supervisor_name }}
+                  </div>
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 1.1em;">👨‍🍳</span>
+                    {{ report.chef_name }}
+                  </div>
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 1.1em;">👤</span>
+                    {{ report.customer_name }}
+                  </div>
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <div>
+                    <div style="font-weight: 500; color: #1f2937;">{{ report.product_name }}</div>
+                    {% if report.variant_name %}
+                      <div style="font-size: 0.9em; color: #6b7280;">{{ report.variant_name }} ({{ report.size }})</div>
+                    {% endif %}
+                  </div>
+                </td>
+                <td style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb; font-weight: bold; color: #1f2937;">
+                  {{ report.required_quantity }}
+                </td>
+                <td style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb; font-weight: bold; color: #059669;">
+                  {{ report.received_quantity }}
+                </td>
+                <td style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb; font-weight: bold; color: {% if report.difference_quantity > 0 %}#ef4444{% else %}#059669{% endif %};">
+                  {{ report.difference_quantity }}
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-size: 0.9em; color: #6b7280;">
+                  {% if report.notes %}
+                    <span style="display: flex; align-items: center; gap: 4px;">
+                      <span>📝</span>
+                      {{ report.notes }}
+                    </span>
+                  {% else %}
+                    <span style="color: #9ca3af;">لا توجد ملاحظات</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: #6b7280;">
+        <p style="font-size: 1.2em; margin: 0;">لا توجد استلامات في هذا التاريخ</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.filter-section input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.summary-grid {
+  gap: 16px;
+}
+
+.summary-card {
+  transition: transform 0.2s;
+}
+
+.summary-card:hover {
+  transform: translateY(-2px);
+}
+
+.reports-table table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.reports-table th {
+  font-weight: 600;
+  color: #374151;
+}
+
+.reports-table tr:hover {
+  background: #f9fafb !important;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+@media (max-width: 768px) {
+  .filter-section form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .summary-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  
+  .reports-table {
+    font-size: 0.8em;
+  }
+  
+  .reports-table th,
+  .reports-table td {
+    padding: 8px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .summary-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+{% endblock %}

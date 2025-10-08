@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+{% block title %}رصيد الشيف - {{ chef.full_name }}{% endblock %}
+{% block content %}
+<div class="container">
+  <!-- Header -->
+  <div class="app-header">
+    <div>
+      <h1 style="margin: 0; color: var(--text);">💰 رصيد الشيف</h1>
+      <p style="margin: 4px 0 0 0; color: var(--muted);">{{ chef.full_name }}</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <a href="{{ url_for('chef_dashboard') }}" class="btn" style="background: var(--primary); color: white; text-decoration: none;">
+        🏠 الرئيسية
+      </a>
+      <a href="{{ url_for('chef_logout') }}" class="btn" style="background: var(--danger); color: white; text-decoration: none;">
+        تسجيل خروج
+      </a>
+    </div>
+  </div>
+
+  <!-- Month Filter -->
+  <div class="card" style="margin-bottom: 24px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📅 فلترة الشهر</h3>
+    <form method="GET" style="display: flex; gap: 12px; align-items: center;">
+      <select name="month" style="padding: 8px 12px; border: 2px solid #f97316; border-radius: 6px; background: white; font-size: 1em; font-weight: bold; min-width: 150px; cursor: pointer; transition: all 0.2s;" onfocus="this.style.borderColor='#ea580c'; this.style.boxShadow='0 0 0 3px rgba(249, 115, 22, 0.1)';" onblur="this.style.borderColor='#f97316'; this.style.boxShadow='none';">
+        {% for month in available_months %}
+          <option value="{{ month }}" {% if month == selected_month %}selected{% endif %}>
+            {{ month }}
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn" style="background: #f97316; color: white; border: 2px solid #ea580c; padding: 8px 16px; font-weight: bold;">
+        🔍 عرض
+      </button>
+    </form>
+  </div>
+
+  <!-- Balance Summary -->
+  <div class="card" style="margin-bottom: 24px; background: linear-gradient(135deg, #10b981, #059669); color: white;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h3 style="margin: 0 0 8px 0; color: white;">💰 الرصيد الشهري</h3>
+        <p style="margin: 0; opacity: 0.9; font-size: 0.9em;">شهر {{ selected_month }}</p>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 3em; font-weight: bold; margin-bottom: 4px;">{{ "%.2f"|format(monthly_balance) }}</div>
+        <div style="font-size: 1em; opacity: 0.9;">دينار ليبي</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Summary -->
+  {% if product_summary %}
+  <div class="card" style="margin-bottom: 24px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📊 ملخص حسب المنتج</h3>
+    <div class="list">
+      {% for product in product_summary %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 8px; background: var(--light-bg); border-radius: 8px;">
+          <div>
+            <div style="font-weight: 600; color: var(--text); font-size: 1.1em;">{{ product.product_name }}</div>
+            <div style="font-size: 0.9em; color: var(--muted);">
+              الكمية المستلمة: {{ product.total_quantity }} قطعة
+            </div>
+          </div>
+          <div style="text-align: right;">
+            <div style="color: var(--success); font-weight: bold; font-size: 1.2em;">
+              {{ "%.2f"|format(product.total_amount) }} د.ل
+            </div>
+            <div style="font-size: 0.8em; color: var(--muted);">
+              إجمالي اليد العاملة
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Transactions List -->
+  <div class="card">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">💳 تفاصيل المعاملات</h3>
+    
+    {% if transactions %}
+      <div class="list">
+        {% for transaction in transactions %}
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 12px; background: var(--light-bg); border-radius: 8px; border-right: 4px solid var(--success);">
+            <div style="flex: 1;">
+              <div style="font-weight: 600; color: var(--text); font-size: 1.1em; margin-bottom: 4px;">
+                {{ transaction.product_name }}
+              </div>
+              <div style="font-size: 0.9em; color: var(--muted); margin-bottom: 4px;">
+                {{ transaction.description }}
+              </div>
+              <div style="font-size: 0.85em; color: var(--muted);">
+                الكمية: {{ transaction.received_quantity }} / {{ transaction.required_quantity }} قطعة
+              </div>
+              <div style="font-size: 0.8em; color: var(--muted); margin-top: 4px;">
+                {{ transaction.created_at[:16] }}
+              </div>
+            </div>
+            <div style="text-align: right; margin-left: 16px;">
+              <div style="color: var(--success); font-weight: bold; font-size: 1.3em; margin-bottom: 4px;">
+                +{{ "%.2f"|format(transaction.amount) }} د.ل
+              </div>
+              <div style="font-size: 0.8em; color: var(--muted);">
+                يد عاملة
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">💰</div>
+        <h3>لا توجد معاملات</h3>
+        <p>لم يتم تسجيل أي معاملات لهذا الشهر</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.balance-card {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.transaction-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  margin-bottom: 12px;
+  background: var(--light-bg);
+  border-radius: 8px;
+  border-right: 4px solid var(--success);
+  transition: all 0.2s;
+}
+
+.transaction-item:hover {
+  background: var(--hover-bg);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.product-summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  margin-bottom: 8px;
+  background: var(--light-bg);
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.product-summary-item:hover {
+  background: var(--hover-bg);
+}
+
+.amount-positive {
+  color: var(--success);
+  font-weight: bold;
+}
+
+.amount-negative {
+  color: var(--danger);
+  font-weight: bold;
+}
+
+.month-filter {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.month-filter select {
+  padding: 8px 12px;
+  border: 2px solid #f97316;
+  border-radius: 6px;
+  background: white;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.month-filter select:focus {
+  outline: none;
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
+}
+
+.month-filter button {
+  background: #f97316;
+  color: white;
+  border: 2px solid #ea580c;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.month-filter button:hover {
+  background: #ea580c;
+  border-color: #c2410c;
+}
+</style>
+{% endblock %}

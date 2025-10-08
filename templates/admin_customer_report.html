@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}تقرير الزبون{% endblock %}
+{% block content %}
+<div style="max-width: 1400px; margin: 0 auto; padding: 20px;">
+  <!-- Header -->
+  <div class="card" style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h2 style="margin: 0;">👤 تقرير الزبون</h2>
+      <a href="{{ url_for('dashboard') }}" class="btn" style="background: rgba(255,255,255,0.2); color: white; border: none;">
+        ← العودة للوحة التحكم
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="card" style="margin-bottom: 20px;">
+    <form method="GET" style="display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end;">
+      <div>
+        <label style="display: block; margin-bottom: 8px; font-weight: bold;">اختر الزبون</label>
+        <select name="user_id" class="form-control" required>
+          <option value="">-- اختر زبون --</option>
+          {% for customer in customers %}
+            <option value="{{ customer.id }}" {% if customer.id == selected_user_id %}selected{% endif %}>
+              {{ customer.full_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      
+      <div>
+        <button type="submit" class="btn primary">🔍 عرض التقرير</button>
+      </div>
+    </form>
+  </div>
+
+  {% if customer_data %}
+  <!-- Customer Summary -->
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 16px 0;">📊 ملخص الزبون - {{ customer_data.customer.full_name }}</h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px;">
+      <div style="background: #eff6ff; padding: 16px; border-radius: 8px; border-right: 4px solid #3b82f6;">
+        <p style="margin: 0; color: #2563eb; font-size: 0.9em;">إجمالي الفواتير</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #3b82f6;">{{ customer_data.total_invoiced }} د.ل</p>
+      </div>
+      
+      <div style="background: #f0fdf4; padding: 16px; border-radius: 8px; border-right: 4px solid #10b981;">
+        <p style="margin: 0; color: #059669; font-size: 0.9em;">إجمالي المدفوع</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #10b981;">{{ customer_data.total_paid }} د.ل</p>
+      </div>
+      
+      <div style="background: {% if customer_data.current_balance > 0 %}#fef2f2{% elif customer_data.current_balance < 0 %}#f0fdf4{% else %}#f9fafb{% endif %}; padding: 16px; border-radius: 8px; border-right: 4px solid {% if customer_data.current_balance > 0 %}#ef4444{% elif customer_data.current_balance < 0 %}#10b981{% else %}#6b7280{% endif %};">
+        <p style="margin: 0; color: {% if customer_data.current_balance > 0 %}#dc2626{% elif customer_data.current_balance < 0 %}#059669{% else %}#6b7280{% endif %}; font-size: 0.9em;">الرصيد الحالي</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: {% if customer_data.current_balance > 0 %}#ef4444{% elif customer_data.current_balance < 0 %}#10b981{% else %}#6b7280{% endif %};">
+          {{ customer_data.current_balance }} د.ل
+        </p>
+      </div>
+      
+      <div style="background: #fef3c7; padding: 16px; border-radius: 8px; border-right: 4px solid #f59e0b;">
+        <p style="margin: 0; color: #d97706; font-size: 0.9em;">عدد الفواتير</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #f59e0b;">{{ customer_data.invoices_count }}</p>
+      </div>
+      
+      <div style="background: #f3e8ff; padding: 16px; border-radius: 8px; border-right: 4px solid #a855f7;">
+        <p style="margin: 0; color: #9333ea; font-size: 0.9em;">عدد الدفعات</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #a855f7;">{{ customer_data.payments_count }}</p>
+      </div>
+    </div>
+    
+    <!-- Contact Info -->
+    {% if customer_data.customer.phone %}
+    <div style="padding: 12px; background: var(--light-bg); border-radius: 8px;">
+      <strong>الهاتف:</strong> {{ customer_data.customer.phone }}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Invoices -->
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 16px 0; color: #3b82f6;">🧾 الفواتير</h3>
+    {% if invoices %}
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--light-bg);">
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">رقم الفاتورة</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">التاريخ</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الإجمالي</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">المدفوع</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الباقي</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for invoice in invoices %}
+          <tr>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">#{{ invoice.id }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">{{ invoice.invoice_date }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); font-weight: bold;">
+              {{ invoice.total_amount }} د.ل
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); color: #10b981;">
+              {{ invoice.paid_amount }} د.ل
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); color: {% if invoice.balance_amount > 0 %}#ef4444{% else %}#10b981{% endif %};">
+              {{ invoice.balance_amount }} د.ل
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">
+              <span style="padding: 4px 8px; border-radius: 4px; font-size: 0.85em; background: {% if invoice.status == 'paid' %}#d1fae5{% elif invoice.status == 'partial' %}#fef3c7{% else %}#fee2e2{% endif %}; color: {% if invoice.status == 'paid' %}#059669{% elif invoice.status == 'partial' %}#d97706{% else %}#dc2626{% endif %};">
+                {% if invoice.status == 'paid' %}مدفوع{% elif invoice.status == 'partial' %}جزئي{% else %}معلق{% endif %}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr style="background: #eff6ff; font-weight: bold;">
+            <td colspan="2" style="padding: 12px; text-align: left; border-top: 2px solid #3b82f6;">الإجمالي:</td>
+            <td style="padding: 12px; text-align: center; border-top: 2px solid #3b82f6; color: #3b82f6;">
+              {{ customer_data.total_invoiced }} د.ل
+            </td>
+            <td style="padding: 12px; text-align: center; border-top: 2px solid #3b82f6; color: #10b981;">
+              {{ customer_data.total_paid_invoices }} د.ل
+            </td>
+            <td colspan="2" style="padding: 12px; border-top: 2px solid #3b82f6;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--muted); padding: 40px;">لا توجد فواتير</p>
+    {% endif %}
+  </div>
+
+  <!-- Payments -->
+  <div class="card">
+    <h3 style="margin: 0 0 16px 0; color: #10b981;">💰 دفعات الديون</h3>
+    {% if payments %}
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--light-bg);">
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">رقم الدفعة</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">التاريخ</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">المبلغ</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">الملاحظات</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">الكاشير</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for payment in payments %}
+          <tr>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">#{{ payment.id }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">{{ payment.payment_date }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); font-weight: bold; color: #10b981;">
+              {{ payment.amount }} د.ل
+            </td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border); color: var(--muted);">
+              {{ payment.notes or '-' }}
+            </td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ payment.pos_user_name or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr style="background: #f0fdf4; font-weight: bold;">
+            <td colspan="2" style="padding: 12px; text-align: left; border-top: 2px solid #10b981;">الإجمالي:</td>
+            <td style="padding: 12px; text-align: center; border-top: 2px solid #10b981; color: #10b981; font-size: 1.2em;">
+              {{ customer_data.total_paid_debts }} د.ل
+            </td>
+            <td colspan="2" style="padding: 12px; border-top: 2px solid #10b981;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--muted); padding: 40px;">لا توجد دفعات</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="card">
+    <p style="text-align: center; color: var(--muted); padding: 40px;">اختر زبوناً لعرض التقرير</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,718 @@
+{% extends 'base.html' %}
+{% block title %}الطلبات{% endblock %}
+{% block content %}
+
+<!-- Loading Screen -->
+<div id="loadingScreen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 9999; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+  <div style="font-size: 4em; animation: spin 1s linear infinite;">⏳</div>
+  <p style="margin-top: 20px; font-size: 1.2em; color: #6b7280;">جاري التحميل...</p>
+</div>
+<style>
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+</style>
+<script>
+// Hide loading screen when page is fully loaded
+window.addEventListener('load', function() {
+  document.getElementById('loadingScreen').style.display = 'none';
+});
+// Fallback: hide after 3 seconds
+setTimeout(function() {
+  document.getElementById('loadingScreen').style.display = 'none';
+}, 3000);
+</script>
+<style>
+  body { background: #f5f5f5; }
+  .simple-header { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; padding: 20px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+  .balance-card { background: white; margin: 16px; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .category-btn { background: white; border: none; padding: 12px 20px; margin: 8px; border-radius: 25px; font-size: 1em; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transition: all 0.3s; }
+  .category-btn.active { background: #3b82f6; color: white; transform: scale(1.05); }
+  .product-item { background: white; margin: 12px 16px; padding: 16px; border-radius: 12px; display: flex; gap: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer; transition: all 0.3s; }
+  .product-item:active { transform: scale(0.98); }
+  .product-img { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; }
+  .cart-btn { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #10b981; color: white; border: none; padding: 16px 32px; border-radius: 50px; font-size: 1.1em; font-weight: bold; box-shadow: 0 4px 20px rgba(16,185,129,0.4); cursor: pointer; z-index: 200; }
+  .cart-badge { position: absolute; top: -8px; right: -8px; background: #dc2626; color: white; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 0.8em; }
+  .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 300; align-items: center; justify-content: center; }
+  .modal-content { background: white; width: 95%; max-width: 500px; border-radius: 20px; padding: 20px; max-height: 85vh; overflow-y: auto; position: relative; z-index: 301; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .qty-control { display: flex; align-items: center; gap: 16px; justify-content: center; margin: 20px 0; }
+  .qty-btn { background: #3b82f6; color: white; border: none; width: 48px; height: 48px; border-radius: 50%; font-size: 1.8em; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 12px rgba(59,130,246,0.3); }
+  .qty-btn:active { transform: scale(0.9); box-shadow: 0 2px 6px rgba(59,130,246,0.3); }
+  .qty-input { width: 80px; text-align: center; font-size: 1.5em; border: 2px solid #e5e7eb; border-radius: 12px; padding: 12px; font-weight: bold; }
+  
+  /* Button animations */
+  .btn-animate { transition: all 0.2s; }
+  .btn-animate:active { transform: scale(0.95); }
+  
+  /* Notification badge pulse */
+  @keyframes pulse-badge {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+  }
+  #notifBadge.new { animation: pulse-badge 0.5s ease-in-out 3; }
+</style>
+
+<div class="simple-header">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+      <h2 style="margin: 0;">مرحباً {{ user.full_name }}</h2>
+      <small style="opacity: 0.9;">اختر المنتجات وأضفها للسلة</small>
+    </div>
+    <div style="display: flex; gap: 12px;">
+      <button onclick="openNotifications()" style="background: rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 20px; color: white; border: none; cursor: pointer; font-size: 0.9em; position: relative;">
+        🔔 الإشعارات
+        <span id="notifBadge" style="display: none; position: absolute; top: -5px; right: -5px; background: #dc2626; color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 0.7em; display: flex; align-items: center; justify-content: center;">0</span>
+      </button>
+      <a href="{{ url_for('user_logout') }}" style="background: rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 20px; color: white; text-decoration: none; font-size: 0.9em;">خروج</a>
+    </div>
+  </div>
+</div>
+
+<!-- Balance Card -->
+<div class="balance-card">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <span style="color: #6b7280; font-weight: 600;">المستحق عليك:</span>
+    <span style="font-size: 1.3em; font-weight: bold; color: {% if (current_balance or 0) > 0 %}#dc2626{% elif (current_balance or 0) < 0 %}#10b981{% else %}#6b7280{% endif %};">
+      {{ current_balance or 0 }} د.ل
+    </span>
+  </div>
+  {% if (current_balance or 0) > 0 %}
+    <small style="display: block; color: #dc2626; margin-top: 8px; text-align: center;">⚠️ لديك دين مستحق</small>
+  {% elif (current_balance or 0) < 0 %}
+    <small style="display: block; color: #10b981; margin-top: 8px; text-align: center;">✅ لديك رصيد فائض</small>
+  {% else %}
+    <small style="display: block; color: #6b7280; margin-top: 8px; text-align: center;">✓ حسابك متوازن</small>
+  {% endif %}
+</div>
+
+<!-- Orders Closed Notice -->
+{% if not orders_enabled %}
+<div style="background: #fee2e2; border: 2px solid #dc2626; border-radius: 12px; padding: 20px; margin: 16px; text-align: center;">
+  <div style="font-size: 3em; margin-bottom: 12px;">🔒</div>
+  <h3 style="margin: 0 0 8px 0; color: #dc2626;">الطلبات مغلقة حالياً</h3>
+  <p style="margin: 0; color: #991b1b;">تم إكمال استقبال الطلبات لهذا اليوم</p>
+  <p style="margin: 8px 0 0 0; color: #991b1b; font-size: 0.9em;">يمكنك مشاهدة الأصناف فقط</p>
+</div>
+{% endif %}
+
+<!-- Categories -->
+<div style="text-align: center; padding: 16px 0; overflow-x: auto; white-space: nowrap;">
+  {% for category in categories %}
+  <button class="category-btn {% if loop.first %}active{% endif %}" onclick="showCategory('{{ category.name }}', this)">
+    {{ category.icon or '📦' }} {{ category.name }}
+  </button>
+  {% endfor %}
+</div>
+
+<!-- Products -->
+<div style="padding-bottom: 100px;">
+  {% for category in categories %}
+  <div class="category-products" data-category="{{ category.name }}" style="display: {% if loop.first %}block{% else %}none{% endif %};">
+    {% if products_by_category.get(category.name) %}
+      {% set category_data = products_by_category[category.name] %}
+      {% for product in category_data.products %}
+      <div class="product-item" data-product-id="{{ product.id }}" data-product-name="{{ product.name }}" data-product-price="{{ product.price }}" {% if orders_enabled %}onclick="addToCartFromElement(this)"{% else %}style="cursor: default; opacity: 0.7;"{% endif %}>
+        <img src="{{ product.image_path if product.image_path.startswith('http') else '/' + product.image_path }}" class="product-img" alt="{{ product.name }}">
+        <div style="flex: 1;">
+          <h3 style="margin: 0 0 8px 0; font-size: 1.1em;">{{ product.name }}</h3>
+          <p style="margin: 0; color: #3b82f6; font-weight: bold; font-size: 1.2em;">{{ product.price }} د.ل</p>
+        </div>
+        {% if orders_enabled %}
+        <div style="display: flex; align-items: center; color: #10b981; font-size: 2em;">+</div>
+        {% else %}
+        <div style="display: flex; align-items: center; color: #9ca3af; font-size: 1.5em;">👁️</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align: center; padding: 60px 20px; color: #9ca3af;">
+        <div style="font-size: 4em; margin-bottom: 16px;">📦</div>
+        <p>لا توجد منتجات في هذا التصنيف</p>
+      </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Cart Button -->
+<button class="cart-btn" onclick="openCart()" id="cartBtn" style="display: none;">
+  🛒 السلة
+  <span class="cart-badge" id="cartBadge">0</span>
+</button>
+
+<!-- Notifications Modal -->
+<div class="modal" id="notificationsModal">
+  <div class="modal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h2 style="margin: 0;">🔔 الإشعارات</h2>
+      <button onclick="closeNotifications()" style="background: none; border: none; font-size: 1.5em; cursor: pointer;">✕</button>
+    </div>
+    
+    <div id="notificationsList" style="max-height: 60vh; overflow-y: auto;">
+      <!-- Notifications will be loaded here -->
+    </div>
+  </div>
+</div>
+
+<!-- Cart Modal -->
+<div class="modal" id="cartModal">
+  <div class="modal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h2 style="margin: 0;">🛒 سلة الطلبات</h2>
+      <button onclick="closeCart()" style="background: none; border: none; font-size: 1.5em; cursor: pointer;">✕</button>
+    </div>
+    
+    <div id="cartItems"></div>
+    
+    <div style="border-top: 2px solid #e5e7eb; padding-top: 16px; margin-top: 16px;">
+      <div style="display: flex; justify-content: space-between; font-size: 1.2em; font-weight: bold; margin-bottom: 16px;">
+        <span>الإجمالي:</span>
+        <span id="cartTotal">0 د.ل</span>
+      </div>
+      <button onclick="submitOrder()" class="btn-animate" style="width: 100%; background: #10b981; color: white; border: none; padding: 18px; border-radius: 12px; font-size: 1.2em; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(16,185,129,0.3);">
+        ✓ إرسال الطلب
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+let cart = [];
+
+function showCategory(categoryName, btn) {
+  // Hide all categories
+  document.querySelectorAll('.category-products').forEach(el => el.style.display = 'none');
+  // Show selected category
+  document.querySelector(`[data-category="${categoryName}"]`).style.display = 'block';
+  // Update active button
+  document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function addToCartFromElement(element) {
+  const productId = parseInt(element.dataset.productId);
+  const productName = element.dataset.productName;
+  const price = parseFloat(element.dataset.productPrice);
+  addToCart(productId, productName, price);
+}
+
+function addToCart(productId, productName, price) {
+  const existing = cart.find(item => item.id === productId);
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({ id: productId, name: productName, price: price, quantity: 1 });
+  }
+  updateCart();
+}
+
+function removeFromCart(productId) {
+  cart = cart.filter(item => item.id !== productId);
+  updateCart();
+}
+
+function updateQuantity(productId, change) {
+  const item = cart.find(i => i.id === productId);
+  if (item) {
+    item.quantity += change;
+    if (item.quantity <= 0) {
+      removeFromCart(productId);
+    } else {
+      updateCart();
+    }
+  }
+}
+
+function setQuantity(productId, value) {
+  const item = cart.find(i => i.id === productId);
+  if (item) {
+    const qty = parseInt(value);
+    if (qty > 0) {
+      item.quantity = qty;
+      updateCart();
+    } else {
+      removeFromCart(productId);
+    }
+  }
+}
+
+function updateCart() {
+  const cartBtn = document.getElementById('cartBtn');
+  const cartBadge = document.getElementById('cartBadge');
+  const cartItems = document.getElementById('cartItems');
+  const cartTotal = document.getElementById('cartTotal');
+  
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  
+  if (totalItems > 0) {
+    cartBtn.style.display = 'block';
+    cartBadge.textContent = totalItems;
+  } else {
+    cartBtn.style.display = 'none';
+  }
+  
+  cartItems.innerHTML = cart.map(item => `
+    <div style="background: #f9fafb; padding: 12px; border-radius: 8px; margin-bottom: 12px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <strong>${item.name}</strong>
+        <button onclick="removeFromCart(${item.id})" style="background: #dc2626; color: white; border: none; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.9em;">حذف</button>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="qty-control" style="margin: 0;">
+          <button class="qty-btn" onclick="updateQuantity(${item.id}, -1)" style="width: 32px; height: 32px; font-size: 1.2em;">-</button>
+          <input type="number" value="${item.quantity}" min="1" 
+                 onchange="setQuantity(${item.id}, this.value)"
+                 style="width: 50px; text-align: center; font-size: 1em; border: 2px solid #e5e7eb; border-radius: 8px; padding: 4px; font-weight: bold;">
+          <button class="qty-btn" onclick="updateQuantity(${item.id}, 1)" style="width: 32px; height: 32px; font-size: 1.2em;">+</button>
+        </div>
+        <span style="color: #3b82f6; font-weight: bold;">${(item.price * item.quantity).toFixed(2)} د.ل</span>
+      </div>
+    </div>
+  `).join('');
+  
+  cartTotal.textContent = totalPrice.toFixed(2) + ' د.ل';
+}
+
+function openCart() {
+  document.getElementById('cartModal').style.display = 'flex';
+}
+
+function closeCart() {
+  document.getElementById('cartModal').style.display = 'none';
+}
+
+// Notifications functions
+function openNotifications() {
+  document.getElementById('notificationsModal').style.display = 'flex';
+  loadNotifications();
+}
+
+function closeNotifications() {
+  document.getElementById('notificationsModal').style.display = 'none';
+}
+
+async function loadNotifications() {
+  try {
+    const response = await fetch('/user/notifications/list');
+    const data = await response.json();
+    
+    const notifList = document.getElementById('notificationsList');
+    
+    if (data.notifications && data.notifications.length > 0) {
+      notifList.innerHTML = data.notifications.map(notif => {
+        let icon = '📦';
+        let color = '#3b82f6';
+        let message = '';
+        
+        if (notif.type === 'order_accepted') {
+          icon = '✅';
+          color = '#10b981';
+          message = notif.message || `تم قبول طلبك #${notif.order_id}`;
+        } else if (notif.type === 'order_rejected') {
+          icon = '❌';
+          color = '#dc2626';
+          message = notif.message || `تم رفض طلبك #${notif.order_id}`;
+        } else if (notif.type === 'invoice_created') {
+          icon = '🧾';
+          color = '#f59e0b';
+          message = notif.message || `تم إصدار فاتورة لطلبك #${notif.order_id}`;
+        } else if (notif.type === 'payment_received') {
+          icon = '💰';
+          color = '#10b981';
+          message = notif.message || 'تم استلام دفعة';
+        } else {
+          // Default for any other notification type
+          icon = '🔔';
+          color = '#3b82f6';
+          message = notif.message || 'إشعار جديد';
+        }
+        
+        return `
+          <div style="background: #f9fafb; padding: 16px; border-radius: 12px; margin-bottom: 12px; border-right: 4px solid ${color};">
+            <div style="display: flex; gap: 12px; align-items: start;">
+              <div style="font-size: 2em;">${icon}</div>
+              <div style="flex: 1;">
+                <p style="margin: 0 0 8px 0; color: #1f2937; font-weight: 500;">${message}</p>
+                <small style="color: #6b7280;">${new Date(notif.created_at).toLocaleString('ar-EG')}</small>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      
+      // Update badge
+      const unreadCount = data.notifications.filter(n => !n.read).length;
+      updateNotificationBadge(unreadCount);
+    } else {
+      notifList.innerHTML = `
+        <div style="text-align: center; padding: 40px; color: #9ca3af;">
+          <div style="font-size: 4em; margin-bottom: 16px;">🔔</div>
+          <p>لا توجد إشعارات حالياً</p>
+        </div>
+      `;
+    }
+  } catch (error) {
+    console.error('Error loading notifications:', error);
+  }
+}
+
+function updateNotificationBadge(count) {
+  const badge = document.getElementById('notifBadge');
+  if (count > 0) {
+    badge.textContent = count;
+    badge.style.display = 'flex';
+    // Add pulse animation for new notifications
+    badge.classList.add('new');
+    setTimeout(() => badge.classList.remove('new'), 1500);
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+// Check order status on page load
+document.addEventListener('DOMContentLoaded', async function() {
+  // Request notification permission first
+  if ('Notification' in window) {
+    if (Notification.permission === 'default') {
+      const permission = await Notification.requestPermission();
+      console.log('[Notifications] Permission granted:', permission);
+    } else {
+      console.log('[Notifications] Current permission:', Notification.permission);
+    }
+  } else {
+    console.log('[Notifications] Browser does not support notifications');
+  }
+  
+  // Check immediately on load
+  setTimeout(checkOrderStatusSilent, 1000);
+  
+  // Check every 15 seconds automatically
+  setInterval(checkOrderStatusSilent, 15000);
+  console.log('[Notifications] Auto-check enabled: every 15 seconds');
+});
+
+// Test notification function
+function testNotification() {
+  console.log('[Test] Testing notification...');
+  console.log('[Test] Permission:', Notification.permission);
+  
+  if (Notification.permission === 'granted') {
+    new Notification('🧪 اختبار', {
+      body: 'إذا رأيت هذا، الإشعارات تعمل!',
+      icon: '/static/icon-192.svg',
+      vibrate: [200, 100, 200, 100, 200],
+      requireInteraction: true,
+      dir: 'rtl',
+      lang: 'ar'
+    });
+    
+    if ('vibrate' in navigator) {
+      navigator.vibrate([200, 100, 200, 100, 200]);
+    }
+    
+    console.log('[Test] Test notification sent!');
+  } else if (Notification.permission === 'denied') {
+    console.log('[Test] Notifications denied!');
+    alert('❌ الإشعارات محظورة! يجب تفعيلها من إعدادات المتصفح.');
+  } else {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') {
+        testNotification();
+      }
+    });
+  }
+}
+
+// Show notification function
+function showNotification(message, type = 'info') {
+  console.log('[showNotification] Called with:', message, type);
+  console.log('[showNotification] Permission:', Notification.permission);
+  
+  // إشعار عائم (دائماً يظهر)
+  const notification = document.createElement('div');
+  notification.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
+    color: white;
+    padding: 16px 24px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 9999;
+    font-weight: 600;
+    max-width: 300px;
+  `;
+  notification.textContent = message;
+  document.body.appendChild(notification);
+  console.log('[showNotification] Floating notification added');
+  
+  // اهتزاز
+  if ('vibrate' in navigator) {
+    navigator.vibrate([200, 100, 200, 100, 200]);
+    console.log('[showNotification] Vibrated');
+  } else {
+    console.log('[showNotification] Vibration not supported');
+  }
+  
+  // Browser Notification
+  if ('Notification' in window && Notification.permission === 'granted') {
+    console.log('[showNotification] Creating browser notification...');
+    
+    const title = type === 'success' ? '✅ حلا للحلويات' : 
+                  type === 'error' ? '❌ حلا للحلويات' : 
+                  '🔔 حلا للحلويات';
+    
+    try {
+      const browserNotif = new Notification(title, {
+        body: message,
+        icon: '/static/icon-192.svg',
+        badge: '/static/icon-192.svg',
+        vibrate: [200, 100, 200, 100, 200],
+        requireInteraction: true,
+        dir: 'rtl',
+        lang: 'ar',
+        tag: 'order-notification'
+      });
+      
+      console.log('[showNotification] Browser notification created successfully!');
+      
+      browserNotif.onclick = function() {
+        window.focus();
+        this.close();
+      };
+    } catch (e) {
+      console.error('[showNotification] Error creating browser notification:', e);
+    }
+  } else {
+    console.log('[showNotification] Browser notifications not available. Permission:', 
+                Notification.permission);
+  }
+  
+  // إزالة بعد 5 ثواني
+  setTimeout(() => {
+    notification.remove();
+  }, 5000);
+}
+
+// Check order status silently
+function checkOrderStatusSilent() {
+  console.log('[Notifications] Checking order status...');
+  
+  fetch('/user/orders/status')
+    .then(response => response.json())
+    .then(data => {
+      console.log('[Notifications] API Response:', data);
+      
+      if (data.updated && data.orders && data.orders.length > 0) {
+        const latestOrder = data.orders[0];
+        console.log('[Notifications] Latest order:', latestOrder);
+        
+        const lastNotificationKey = 'lastOrderNotification_' + latestOrder.id + '_' + latestOrder.status;
+        const lastNotification = localStorage.getItem(lastNotificationKey);
+        
+        console.log('[Notifications] Notification key:', lastNotificationKey);
+        console.log('[Notifications] Already shown:', lastNotification);
+        
+        // Only show notification if we haven't shown it for this order status before
+        if (!lastNotification) {
+          console.log('[Notifications] Showing notification for order', latestOrder.id, latestOrder.status);
+          
+          if (latestOrder.status === 'accepted') {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toLocaleDateString('ar-SA', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+              calendar: 'gregory'
+            });
+            showNotification(`تم استلام وتأكيد طلبك! سيكون جاهزاً في اليوم التالي بتاريخ ${tomorrowStr}`, 'success');
+            localStorage.setItem(lastNotificationKey, 'true');
+          } else if (latestOrder.status === 'rejected') {
+            showNotification('تم رفض طلبك. يرجى مراجعة التفاصيل وإعادة المحاولة.', 'error');
+            localStorage.setItem(lastNotificationKey, 'true');
+          }
+        } else {
+          console.log('[Notifications] Already shown, skipping');
+        }
+      } else {
+        console.log('[Notifications] No new updates');
+      }
+      
+      // Show any user events (e.g., item removed by admin)
+      if (data.events && Array.isArray(data.events)) {
+        console.log('[Notifications] Events:', data.events);
+        data.events.forEach(ev => {
+          if (ev.event_type === 'item_removed') {
+            const name = ev.payload && ev.payload.product_name ? ev.payload.product_name : 'صنف';
+            showNotification(`تم إلغاء الصنف ${name} من قبل المسؤول بسبب عدم توفره حالياً`, 'error');
+          }
+        });
+      }
+    })
+    .catch(error => {
+      console.error('❌ Error checking order status:', error);
+    });
+}
+
+// Request notification permission and subscribe to push
+async function setupPushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    console.log('Push notifications not supported');
+    return;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    
+    // Check if already subscribed
+    let subscription = await registration.pushManager.getSubscription();
+    
+    if (!subscription) {
+      console.log('No push subscription found, requesting permission...');
+      
+      // Request permission
+      const permission = await Notification.requestPermission();
+      
+      if (permission === 'granted') {
+        console.log('✅ Permission granted! Subscribing to push...');
+        
+        // Subscribe to push
+        const publicKey = 'BOMwNbjzVS4QeyEycCXkZcbKZEjrAbdHUhYTv8eFQ6i1nlcSDxY_LTQopDZ6aFFNq27zmhNU6uRxJxSDph4Qlyc';
+        
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey)
+        });
+        
+        console.log('✅ Subscribed to push!');
+        
+        // Send to server
+        await fetch('/user/subscribe-push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(subscription)
+        });
+        
+        console.log('✅ Subscription saved to server!');
+        
+        // Show success message
+        alert('✅ تم تفعيل الإشعارات الفورية! ستصلك إشعارات حتى لو كان التطبيق مغلق.');
+      } else {
+        console.log('❌ Permission denied');
+        alert('⚠️ لن تصلك إشعارات. يمكنك تفعيلها من إعدادات المتصفح.');
+      }
+    } else {
+      console.log('✅ Push subscription already active:', subscription.endpoint);
+    }
+  } catch (error) {
+    console.error('Error setting up push notifications:', error);
+  }
+}
+
+// Helper function
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+// Register Service Worker first, then request permission
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js')
+    .then(reg => {
+      console.log('✅ Service Worker registered');
+      
+      // Check if there's a saved subscription in localStorage
+      const savedSub = localStorage.getItem('push_subscription');
+      if (savedSub) {
+        // Send it to server now that user is logged in
+        fetch('/user/subscribe-push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: savedSub
+        }).then(r => r.json()).then(d => {
+          if (d.success) {
+            console.log('✅ Saved subscription sent to server');
+          }
+        }).catch(err => console.error('Error sending saved subscription:', err));
+      }
+      
+      // Wait for it to be ready, then request permission
+      setTimeout(setupPushNotifications, 3000);
+    })
+    .catch(err => {
+      console.error('❌ Service Worker registration failed:', err);
+    });
+} else {
+  console.log('❌ Service Worker not supported');
+}
+
+async function submitOrder() {
+  if (cart.length === 0) {
+    alert('السلة فارغة!');
+    return;
+  }
+  
+  // Disable button and show loading
+  const submitBtn = event.target;
+  submitBtn.disabled = true;
+  submitBtn.textContent = '⏳ جاري الإرسال...';
+  submitBtn.style.background = '#6b7280';
+  
+  const orderData = {
+    items: cart.map(item => ({
+      product_id: item.id,
+      quantity: item.quantity
+    }))
+  };
+  
+  try {
+    const response = await fetch('/orders/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(orderData)
+    });
+    
+    const data = await response.json();
+    if (data.success) {
+      // Show success message without reload
+      const msg = document.createElement('div');
+      msg.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#10b981;color:white;padding:32px;border-radius:16px;z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,0.3);text-align:center;font-size:1.2em;';
+      msg.innerHTML = '✅<br>تم إرسال الطلب بنجاح!<br><small style="font-size:0.8em;opacity:0.9;">سيتم مراجعته قريباً</small>';
+      document.body.appendChild(msg);
+      
+      // Clear cart and close
+      cart = [];
+      updateCart();
+      closeCart();
+      
+      // Remove message and reload after 2 seconds
+      setTimeout(() => {
+        msg.remove();
+        location.reload();
+      }, 2000);
+    } else {
+      alert('حدث خطأ: ' + (data.message || 'غير معروف'));
+      submitBtn.disabled = false;
+      submitBtn.textContent = '✓ إرسال الطلب';
+      submitBtn.style.background = '#10b981';
+    }
+  } catch (error) {
+    alert('حدث خطأ في الاتصال: ' + error);
+    submitBtn.disabled = false;
+    submitBtn.textContent = '✓ إرسال الطلب';
+    submitBtn.style.background = '#10b981';
+  }
+}
+</script>
+
+{% endblock %}

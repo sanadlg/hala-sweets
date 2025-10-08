@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إيصال دفع - رقم {{ payment.id }}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        
+        .receipt {
+            max-width: 400px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border: 2px solid #333;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .header {
+            text-align: center;
+            border-bottom: 2px dashed #333;
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        
+        .header .receipt-number {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .section {
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-weight: bold;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dotted #ddd;
+        }
+        
+        .info-label {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .info-value {
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        .amount-box {
+            background: #f0f0f0;
+            padding: 20px;
+            text-align: center;
+            border: 2px solid #333;
+            margin: 20px 0;
+        }
+        
+        .amount-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .amount-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #10b981;
+        }
+        
+        .balance-info {
+            background: #fff9e6;
+            padding: 15px;
+            border-right: 4px solid #f59e0b;
+            margin: 20px 0;
+        }
+        
+        .balance-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        
+        .balance-row:last-child {
+            margin-bottom: 0;
+            padding-top: 8px;
+            border-top: 2px solid #f59e0b;
+            font-weight: bold;
+        }
+        
+        .footer {
+            text-align: center;
+            border-top: 2px dashed #333;
+            padding-top: 20px;
+            margin-top: 20px;
+        }
+        
+        .footer p {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .signature {
+            margin-top: 40px;
+            text-align: center;
+        }
+        
+        .signature-line {
+            border-top: 1px solid #333;
+            width: 200px;
+            margin: 0 auto 8px;
+        }
+        
+        .signature-label {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .receipt {
+                box-shadow: none;
+                border: 2px solid #333;
+            }
+            
+            .no-print {
+                display: none;
+            }
+        }
+        
+        .print-button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+            width: 100%;
+        }
+        
+        .print-button:hover {
+            background: #2563eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt">
+        <!-- Header -->
+        <div class="header">
+            <h1>🧾 إيصال دفع</h1>
+            <div class="receipt-number">رقم الإيصال: {{ payment.id }}</div>
+        </div>
+        
+        <!-- Customer Info -->
+        <div class="section">
+            <div class="section-title">معلومات الزبون</div>
+            <div class="info-row">
+                <span class="info-label">الاسم:</span>
+                <span class="info-value">{{ payment.customer_name }}</span>
+            </div>
+            {% if payment.customer_phone %}
+            <div class="info-row">
+                <span class="info-label">الهاتف:</span>
+                <span class="info-value">{{ payment.customer_phone }}</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Payment Info -->
+        <div class="section">
+            <div class="section-title">معلومات الدفع</div>
+            <div class="info-row">
+                <span class="info-label">التاريخ:</span>
+                <span class="info-value">{{ payment.payment_date }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">الوقت:</span>
+                <span class="info-value">{{ payment.created_at[:16] }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">طريقة الدفع:</span>
+                <span class="info-value">نقدي</span>
+            </div>
+            {% if payment.pos_user_name %}
+            <div class="info-row">
+                <span class="info-label">الكاشير:</span>
+                <span class="info-value">{{ payment.pos_user_name }}</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Amount -->
+        <div class="amount-box">
+            <div class="amount-label">المبلغ المدفوع</div>
+            <div class="amount-value">{{ payment.amount }} د.ل</div>
+        </div>
+        
+        <!-- Balance Info -->
+        <div class="balance-info">
+            <div class="balance-row">
+                <span>الرصيد بعد الدفع:</span>
+                <strong style="color: {% if current_balance > 0 %}#ef4444{% elif current_balance < 0 %}#10b981{% else %}#6b7280{% endif %};">
+                    {{ current_balance }} د.ل
+                </strong>
+            </div>
+        </div>
+        
+        <!-- Notes -->
+        {% if payment.notes %}
+        <div class="section">
+            <div class="section-title">ملاحظات</div>
+            <p style="font-size: 14px; color: #666; padding: 8px 0;">{{ payment.notes }}</p>
+        </div>
+        {% endif %}
+        
+        <!-- Signature -->
+        <div class="signature">
+            <div class="signature-line"></div>
+            <div class="signature-label">توقيع المستلم</div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="footer">
+            <p>شكراً لتعاملكم معنا</p>
+            <p style="font-size: 10px; color: #999;">تم الطباعة: {{ payment.created_at[:16] }}</p>
+        </div>
+    </div>
+    
+    <!-- Print Button -->
+    <div style="max-width: 400px; margin: 0 auto;" class="no-print">
+        <button onclick="window.print()" class="print-button">
+            🖨️ طباعة الإيصال
+        </button>
+        <button onclick="window.close()" class="print-button" style="background: #6b7280; margin-top: 8px;">
+            ✕ إغلاق
+        </button>
+    </div>
+    
+    <script>
+        // Auto print on load (optional)
+        // window.onload = function() {
+        //     window.print();
+        // }
+    </script>
+</body>
+</html>

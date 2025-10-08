@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}الإشعارات{% endblock %}
+{% block content %}
+<div class="mobile-container">
+  <!-- Header -->
+  <div class="mobile-header">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h2 style="margin: 0; color: var(--text);">إشعارات الطلبات</h2>
+      <div style="display: flex; gap: 12px;">
+        <a href="{{ url_for('user_orders') }}" class="btn" style="font-size: 0.8em;">العودة للطلبات</a>
+        <a href="{{ url_for('user_logout') }}" class="btn" style="font-size: 0.8em;">تسجيل خروج</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications -->
+  <div class="notifications-container" style="padding: 16px;">
+    {% for order in orders %}
+      <div class="notification-item" style="background: white; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="margin: 0;">الطلب #{{ order['id'] }}</h4>
+          <span class="status-badge status-{{ order['status'] }}" style="padding: 4px 12px; border-radius: 12px; font-size: 0.8em; font-weight: 600;">
+            {% if order['status'] == 'pending' %}معلق{% elif order['status'] == 'accepted' %}مقبول{% elif order['status'] == 'rejected' %}مرفوض{% endif %}
+          </span>
+        </div>
+        <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">{{ order['created_at'] }}</p>
+        <div style="margin-top: 8px;">
+          {% if order['status'] == 'accepted' %}
+            <div style="color: var(--success); font-weight: 600;">✅ تم قبول طلبك بنجاح!</div>
+          {% elif order['status'] == 'rejected' %}
+            <div style="color: var(--danger); font-weight: 600;">❌ تم رفض طلبك</div>
+          {% else %}
+            <div style="color: var(--warning); font-weight: 600;">⏳ طلبك قيد المراجعة</div>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">🔔</div>
+        <h3>لا توجد إشعارات</h3>
+        <p>ستظهر هنا تحديثات طلباتك</p>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.status-accepted {
+  background: #d1fae5;
+  color: #065f46;
+}
+.status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}تسجيل دخول المسؤول{% endblock %}
+{% block content %}
+<div style="max-width: 400px; margin: 50px auto; padding: 20px;">
+  <div class="card">
+    <h2 style="text-align: center; margin-bottom: 30px; display: flex; align-items: center; justify-content: center; gap: 12px;">
+      <span style="font-size: 1.5em;">⚙️</span>
+      تسجيل دخول المسؤول
+    </h2>
+    
+    <form method="post">
+      <label>كلمة المرور</label>
+      <input type="password" name="password" required placeholder="أدخل كلمة المرور" />
+      
+      <div style="margin-top: 20px;">
+        <button class="btn primary" type="submit" style="width: 100%;">دخول</button>
+      </div>
+    </form>
+    
+    <div style="text-align: center; margin-top: 20px;">
+      <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+        <p style="margin: 0 0 8px 0; color: var(--muted); font-size: 0.9em;">روابط أخرى:</p>
+        <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+          <a href="{{ url_for('user_login') }}" class="btn" style="text-decoration: none; padding: 10px 18px; font-size: 0.9em; background: #f97316; color: white; border: 2px solid #ea580c; font-weight: bold; border-radius: 8px;">
+            👤 زبون
+          </a>
+          <a href="{{ url_for('chef_login') }}" class="btn" style="text-decoration: none; padding: 10px 18px; font-size: 0.9em; background: #f97316; color: white; border: 2px solid #ea580c; font-weight: bold; border-radius: 8px;">
+            👨‍🍳 شيف
+          </a>
+          <a href="{{ url_for('pos_login') }}" class="btn" style="text-decoration: none; padding: 10px 18px; font-size: 0.9em; background: #f97316; color: white; border: 2px solid #ea580c; font-weight: bold; border-radius: 8px;">
+            💳 نقطة البيع
+          </a>
+          <a href="{{ url_for('supervisor_login') }}" class="btn" style="text-decoration: none; padding: 10px 18px; font-size: 0.9em; background: #f97316; color: white; border: 2px solid #ea580c; font-weight: bold; border-radius: 8px;">
+            👨‍💼 مشرف
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; color: var(--muted); font-size: 0.9em;">
+      <p>كلمة المرور الافتراضية: admin123</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

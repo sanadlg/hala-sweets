@@ -1,14 +1,61 @@
-{% extends 'base.html' %}
-{% block title %}لوحة المصنع{% endblock %}
-{% block content %}
+{% extends 'admin_base.html' %}
+{% block title %}لوحة التحكم{% endblock %}
+{% block admin_content %}
 <div class="grid">
+  <!-- Orders Control -->
+  <div class="card" style="{% if not orders_enabled %}background: #fee2e2; border: 2px solid #dc2626;{% else %}background: #d1fae5; border: 2px solid #10b981;{% endif %}">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h3 style="margin: 0 0 8px 0; {% if not orders_enabled %}color: #dc2626;{% else %}color: #10b981;{% endif %}">
+          {% if orders_enabled %}✅ الطلبات مفتوحة{% else %}🔒 الطلبات مغلقة{% endif %}
+        </h3>
+        <p style="margin: 0; {% if not orders_enabled %}color: #991b1b;{% else %}color: #059669;{% endif %}">
+          {% if orders_enabled %}
+            يمكن للزبائن إرسال طلبات جديدة
+          {% else %}
+            لا يمكن للزبائن إرسال طلبات جديدة (تم إكمال الطلبات لهذا اليوم)
+          {% endif %}
+        </p>
+      </div>
+      <button onclick="toggleOrders()" id="toggleBtn" class="btn" style="{% if orders_enabled %}background: #dc2626;{% else %}background: #10b981;{% endif %} color: white; font-weight: bold;">
+        {% if orders_enabled %}🔒 إغلاق الطلبات{% else %}✅ فتح الطلبات{% endif %}
+      </button>
+    </div>
+  </div>
+
   <div class="card">
-    <h3 class="section-title">أحدث الطلبات</h3>
+    <h3 class="section-title">📊 إحصائيات سريعة</h3>
+    <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px;">
+      <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; padding: 20px; border-radius: 12px; text-align: center;">
+        <div style="font-size: 2em; margin-bottom: 8px;">📦</div>
+        <div style="font-size: 1.5em; font-weight: bold;">{{ total_orders or 0 }}</div>
+        <div style="font-size: 0.9em; opacity: 0.9;">إجمالي الطلبات</div>
+      </div>
+      <div class="stat-card" style="background: linear-gradient(135deg, #10b981, #047857); color: white; padding: 20px; border-radius: 12px; text-align: center;">
+        <div style="font-size: 2em; margin-bottom: 8px;">✅</div>
+        <div style="font-size: 1.5em; font-weight: bold;">{{ accepted_orders or 0 }}</div>
+        <div style="font-size: 0.9em; opacity: 0.9;">طلبات مقبولة</div>
+      </div>
+      <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; padding: 20px; border-radius: 12px; text-align: center;">
+        <div style="font-size: 2em; margin-bottom: 8px;">⏳</div>
+        <div style="font-size: 1.5em; font-weight: bold;">{{ pending_orders or 0 }}</div>
+        <div style="font-size: 0.9em; opacity: 0.9;">طلبات معلقة</div>
+      </div>
+      <div class="stat-card" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white; padding: 20px; border-radius: 12px; text-align: center;">
+        <div style="font-size: 2em; margin-bottom: 8px;">👥</div>
+        <div style="font-size: 1.5em; font-weight: bold;">{{ total_customers or 0 }}</div>
+        <div style="font-size: 0.9em; opacity: 0.9;">إجمالي العملاء</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="section-title">🆕 أحدث الطلبات</h3>
     <div id="recent" class="list">
       {% for o in recent_orders %}
         <div class="product" style="justify-content:space-between">
           <div>
-            <div><strong>#{{ o.id }}</strong> — {{ o.branch_name }}</div>
+            <div><strong>#{{ o.id }}</strong> — {{ o.user_name or o.branch_name }}</div>
             <div class="muted">{{ o.created_at }}</div>
           </div>
           <div class="muted">{{ o.items_count }} صنف</div>
@@ -27,31 +74,70 @@
 
 {% block scripts %}
 <script>
-  const evt = new EventSource('/events');
-  evt.onmessage = async (e) => {
+  // Toggle orders status
+  async function toggleOrders() {
+    const btn = document.getElementById('toggleBtn');
+    btn.disabled = true;
+    
     try {
-      const payload = JSON.parse(e.data);
-      if (payload.type === 'new_order') {
-        document.getElementById('ding').play().catch(()=>{});
-        const r = await fetch(`/api/orders/${payload.order_id}`);
-        if (r.ok) {
-          const data = await r.json();
+      const response = await fetch('/admin/toggle-orders', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        alert(data.message);
+        location.reload();
+      } else {
+        alert(data.message || 'حدث خطأ');
+        btn.disabled = false;
+      }
+    } catch (error) {
+      alert('حدث خطأ: ' + error);
+      btn.disabled = false;
+    }
+  }
+
+  let lastId = 0;
+  async function poll(){
+    try{
+      const r = await fetch(`/api/orders/recent?since_id=${lastId}`);
+      if(!r.ok) return;
+      const data = await r.json();
+      const list = data.orders || [];
+      if(list.length){
+        const holder = document.getElementById('recent');
+        list.forEach(o => {
           const div = document.createElement('div');
           div.className = 'product';
           div.style.justifyContent = 'space-between';
           div.innerHTML = `
             <div>
-              <div><strong>#${data.order.id}</strong> — ${data.order.branch_name}</div>
-              <div class="muted">${data.order.created_at}</div>
+              <div><strong>#${o.id}</strong> — ${o.user_name || o.branch_name}</div>
+              <div class="muted">${o.created_at}</div>
             </div>
-            <div class="muted">${data.items.length} صنف</div>
+            <div class="muted">${o.items_count} صنف</div>
           `;
-          const holder = document.getElementById('recent');
           holder.prepend(div);
-        }
+          lastId = Math.max(lastId, o.id);
+        });
+        document.getElementById('ding').play().catch(()=>{});
       }
-    } catch (err) {}
-  };
+    } catch(e) {}
+    finally{
+      setTimeout(poll, 4000);
+    }
+  }
+  // Initialize lastId from first rendered card if available
+  (function init(){
+    const first = document.querySelector('#recent .product strong');
+    if(first){
+      const id = parseInt(first.textContent.replace('#','') || '0', 10) || 0;
+      lastId = id;
+    }
+    poll();
+  })();
 </script>
 {% endblock %}
 

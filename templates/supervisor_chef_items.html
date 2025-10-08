@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}أصناف الشيف - {{ chef.full_name }}{% endblock %}
+{% block content %}
+<div class="supervisor-container">
+  <!-- Navigation Bar -->
+  <div class="supervisor-nav" style="background: linear-gradient(135deg, #059669, #047857); padding: 16px; margin-bottom: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <a href="{{ url_for('supervisor_dashboard') }}" style="color: white; text-decoration: none; font-size: 1.2em;">←</a>
+        <h2 style="color: white; margin: 0; display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.3em;">👨‍🍳</span>
+          {{ chef.full_name }} - الأصناف المطلوبة
+        </h2>
+      </div>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <span style="color: white; font-size: 0.9em;">{{ selected_date }}</span>
+        <a href="{{ url_for('supervisor_logout') }}" class="supervisor-nav-link" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: linear-gradient(135deg, #ef4444, #dc2626); color: white; text-decoration: none; border-radius: 8px; transition: all 0.2s;">
+          <span>🚪</span>
+          تسجيل خروج
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chef Categories -->
+  {% if chef_categories %}
+    <div class="categories-section" style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 24px;">
+      <h3 style="color: #1f2937; margin: 0 0 16px 0; display: flex; align-items: center; gap: 8px;">
+        <span>📂</span>
+        التصنيفات المخصصة للشيف
+      </h3>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        {% for category in chef_categories %}
+          <span style="background: #059669; color: white; padding: 6px 12px; border-radius: 20px; font-size: 0.9em; display: flex; align-items: center; gap: 4px;">
+            <span>{{ category.icon }}</span>
+            {{ category.name }}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Order Items -->
+  <div class="items-section" style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+    <h3 style="color: #1f2937; margin: 0 0 20px 0; display: flex; align-items: center; gap: 8px;">
+      <span>📋</span>
+      الأصناف المطلوبة لليوم
+    </h3>
+    
+    {% if order_items %}
+      <div class="items-grid" style="display: grid; gap: 16px;">
+        {% for item in order_items %}
+          <div class="item-card" style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; {% if item.is_received %}background: #f0fdf4; border-color: #059669;{% endif %}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+              <div style="flex: 1;">
+                <h4 style="margin: 0 0 4px 0; color: #1f2937; display: flex; align-items: center; gap: 8px;">
+                  <span>{{ item.category_icon }}</span>
+                  {{ item.product_name }}
+                  {% if item.variant_name %}
+                    <span style="color: #6b7280; font-size: 0.9em;">({{ item.variant_name }})</span>
+                  {% endif %}
+                </h4>
+                <p style="margin: 0 0 4px 0; color: #6b7280; font-size: 0.9em;">
+                  <span>👤</span> {{ item.customer_name }} | 
+                  <span>📅</span> {{ item.order_time[:16] }}
+                </p>
+                <p style="margin: 0; color: #059669; font-size: 0.9em;">
+                  <span>📂</span> {{ item.category_name }}
+                </p>
+              </div>
+              
+              <div style="text-align: center; min-width: 80px;">
+                {% if item.is_received %}
+                  <span style="background: #059669; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.8em;">تم الاستلام</span>
+                {% else %}
+                  <span style="background: #f59e0b; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.8em;">في الانتظار</span>
+                {% endif %}
+              </div>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px;">
+              <div style="text-align: center; padding: 8px; background: #f9fafb; border-radius: 6px;">
+                <p style="margin: 0; font-size: 0.8em; color: #6b7280;">المطلوب</p>
+                <p style="margin: 0; font-size: 1.2em; font-weight: bold; color: #1f2937;">{{ item.required_quantity }}</p>
+              </div>
+              <div style="text-align: center; padding: 8px; background: #f0fdf4; border-radius: 6px;">
+                <p style="margin: 0; font-size: 0.8em; color: #6b7280;">المستلم</p>
+                <p style="margin: 0; font-size: 1.2em; font-weight: bold; color: #059669;">{{ item.received_quantity }}</p>
+              </div>
+              <div style="text-align: center; padding: 8px; background: {% if item.difference_quantity > 0 %}#fef2f2{% else %}#f0fdf4{% endif %}; border-radius: 6px;">
+                <p style="margin: 0; font-size: 0.8em; color: #6b7280;">الفرق</p>
+                <p style="margin: 0; font-size: 1.2em; font-weight: bold; color: {% if item.difference_quantity > 0 %}#ef4444{% else %}#059669{% endif %};">{{ item.difference_quantity }}</p>
+              </div>
+            </div>
+            
+            <!-- Receipt Form -->
+            <div class="receipt-form" style="border-top: 1px solid #e5e7eb; padding-top: 16px;">
+              <form class="receipt-form-inner" data-order-item-id="{{ item.order_item_id }}">
+                <div style="display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: end;">
+                  <div>
+                    <label style="display: block; margin-bottom: 4px; font-size: 0.9em; color: #374151;">الكمية المستلمة:</label>
+                    <input type="number" 
+                           class="received-quantity" 
+                           min="0" 
+                           max="{{ item.required_quantity }}" 
+                           value="{{ item.received_quantity }}"
+                           style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em;">
+                  </div>
+                  <div>
+                    <label style="display: block; margin-bottom: 4px; font-size: 0.9em; color: #374151;">ملاحظات:</label>
+                    <input type="text" 
+                           class="receipt-notes" 
+                           placeholder="ملاحظات اختيارية"
+                           style="width: 200px; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9em;">
+                  </div>
+                  <div>
+                    <button type="submit" class="btn primary" style="padding: 8px 16px; font-size: 0.9em;">
+                      {% if item.is_received %}تحديث الاستلام{% else %}تسجيل الاستلام{% endif %}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: #6b7280;">
+        <p style="font-size: 1.2em; margin: 0;">لا توجد أصناف مطلوبة من هذا الشيف لليوم</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const forms = document.querySelectorAll('.receipt-form-inner');
+    
+    forms.forEach(form => {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const orderItemId = this.dataset.orderItemId;
+            const receivedQuantity = this.querySelector('.received-quantity').value;
+            const notes = this.querySelector('.receipt-notes').value;
+            
+            if (receivedQuantity === '' || receivedQuantity < 0) {
+                alert('يرجى إدخال كمية صحيحة');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/supervisor/receive-item', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        order_item_id: orderItemId,
+                        received_quantity: parseInt(receivedQuantity),
+                        notes: notes
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert(result.message);
+                    location.reload(); // Refresh to show updated data
+                } else {
+                    alert('خطأ: ' + result.message);
+                }
+            } catch (error) {
+                alert('حدث خطأ في الاتصال');
+                console.error('Error:', error);
+            }
+        });
+    });
+});
+</script>
+
+<style>
+.supervisor-nav-link:hover {
+  background: linear-gradient(135deg, #dc2626, #ef4444) !important;
+  transform: translateY(-2px);
+}
+
+.item-card {
+  transition: all 0.2s;
+}
+
+.item-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.receipt-form-inner input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
+}
+
+@media (max-width: 768px) {
+  .supervisor-nav > div {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .supervisor-nav > div > div {
+    justify-content: center;
+  }
+  
+  .receipt-form-inner > div {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  
+  .receipt-form-inner input[type="text"] {
+    width: 100% !important;
+  }
+}
+</style>
+{% endblock %}

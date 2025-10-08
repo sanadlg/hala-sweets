@@ -1,0 +1,273 @@
+{% extends 'admin_base.html' %}
+{% block title %}إدارة الشيفات{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="app-header">
+    <div>
+      <h1 style="margin: 0; color: var(--text);">👨‍🍳 إدارة الشيفات</h1>
+      <p style="margin: 4px 0 0 0; color: var(--muted);">إنشاء وإدارة حسابات الشيفات وتخصيص التصنيفات</p>
+    </div>
+    <a href="{{ url_for('admin_orders') }}" class="btn" style="background: var(--primary); color: white; text-decoration: none;">
+      ← العودة للطلبيات
+    </a>
+  </div>
+
+  <!-- Flash Messages -->
+  <div class="flash-wrapper">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Add New Chef Form -->
+  <div class="card" style="margin-bottom: 24px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">➕ إضافة شيف جديد</h3>
+    <form method="post">
+      <div class="row">
+        <div>
+          <label for="full_name">الاسم الكامل:</label>
+          <input type="text" id="full_name" name="full_name" required>
+        </div>
+        <div>
+          <label for="username">اسم المستخدم:</label>
+          <input type="text" id="username" name="username" required>
+        </div>
+      </div>
+      
+      <div class="row">
+        <div>
+          <label for="password">كلمة المرور:</label>
+          <input type="password" id="password" name="password" required>
+        </div>
+        <div>
+          <label for="phone">رقم الهاتف (اختياري):</label>
+          <input type="text" id="phone" name="phone">
+        </div>
+      </div>
+      
+      <div>
+        <label>التصنيفات المخصصة:</label>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 8px;">
+          {% for category in categories %}
+            <label style="display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--light-bg); border-radius: 6px; cursor: pointer;">
+              <input type="checkbox" name="categories" value="{{ category.id }}" style="margin: 0;">
+              <span style="font-size: 1.2em;">{{ category.icon or '📦' }}</span>
+              <span>{{ category.name }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      
+      <button type="submit" class="btn primary" style="margin-top: 16px;">
+        إنشاء حساب الشيف
+      </button>
+    </form>
+  </div>
+
+  <!-- Chefs List -->
+  <div class="card">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📋 قائمة الشيفات</h3>
+    
+    {% if chefs %}
+      <div class="list">
+        {% for chef in chefs %}
+          <div class="card" style="margin-bottom: 16px; padding: 20px; border-left: 4px solid {% if chef.is_active %}var(--primary){% else %}var(--muted){% endif %};">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div>
+                <h4 style="margin: 0; color: var(--text); font-size: 1.2em;">{{ chef.full_name }}</h4>
+                <p style="margin: 4px 0 0 0; color: var(--muted); font-size: 0.9em;">
+                  اسم المستخدم: {{ chef.username }}
+                </p>
+                {% if chef.phone %}
+                  <p style="margin: 4px 0 0 0; color: var(--muted); font-size: 0.9em;">
+                    الهاتف: {{ chef.phone }}
+                  </p>
+                {% endif %}
+                <p style="margin: 4px 0 0 0; color: var(--muted); font-size: 0.85em;">
+                  تاريخ الإنشاء: {{ chef.created_at }}
+                </p>
+              </div>
+              
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span class="status-badge {% if chef.is_active %}status-active{% else %}status-inactive{% endif %}" style="padding: 6px 12px; border-radius: 20px; font-size: 0.8em; font-weight: 600;">
+                  {% if chef.is_active %}نشط{% else %}غير نشط{% endif %}
+                </span>
+                
+                <button onclick="toggleChefStatus({{ chef.id }})" class="btn" style="background: {% if chef.is_active %}var(--warning){% else %}var(--primary){% endif %}; color: white; padding: 6px 12px; font-size: 0.8em;">
+                  {% if chef.is_active %}إلغاء التفعيل{% else %}تفعيل{% endif %}
+                </button>
+                
+                <button onclick="editChefCategories({{ chef.id }}, '{{ chef.assigned_categories or '' }}')" class="btn" style="background: var(--accent); color: white; padding: 6px 12px; font-size: 0.8em;">
+                  تعديل التصنيفات
+                </button>
+                
+                <form method="post" action="{{ url_for('admin_delete_chef', chef_id=chef.id) }}" onsubmit="return confirm('هل أنت متأكد من حذف هذا الشيف؟')" style="display: inline;">
+                  <button type="submit" class="btn" style="background: var(--danger); color: white; padding: 6px 12px; font-size: 0.8em;">
+                    حذف
+                  </button>
+                </form>
+              </div>
+            </div>
+            
+            {% if chef.assigned_categories %}
+              <div style="background: var(--light-bg); padding: 12px; border-radius: 8px;">
+                <h5 style="margin: 0 0 8px 0; color: var(--text); font-size: 0.9em;">التصنيفات المخصصة:</h5>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  {% for category_name in chef.assigned_categories.split(',') %}
+                    <span style="padding: 4px 8px; background: var(--primary); color: white; border-radius: 12px; font-size: 0.8em;">
+                      {{ category_name.strip() }}
+                    </span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% else %}
+              <div style="background: #fef3c7; padding: 12px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+                <p style="margin: 0; color: #92400e; font-size: 0.9em;">
+                  ⚠️ لا توجد تصنيفات مخصصة لهذا الشيف
+                </p>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">👨‍🍳</div>
+        <h3>لا توجد شيفات</h3>
+        <p>قم بإضافة شيف جديد لبدء إدارة الطلبيات</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Edit Categories Modal -->
+<div id="editCategoriesModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; padding: 24px; border-radius: 12px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">تعديل تصنيفات الشيف</h3>
+    <form id="editCategoriesForm">
+      <input type="hidden" id="editChefId" name="chef_id">
+      <div id="editCategoriesList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 16px;">
+        <!-- Categories will be loaded here -->
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end;">
+        <button type="button" onclick="closeEditModal()" class="btn" style="background: var(--muted); color: white;">
+          إلغاء
+        </button>
+        <button type="submit" class="btn primary">
+          حفظ التغييرات
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.status-active {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.list {
+  display: grid;
+  gap: 16px;
+}
+</style>
+
+<script>
+function toggleChefStatus(chefId) {
+  fetch(`/admin/chefs/${chefId}/toggle-status`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      location.reload();
+    } else {
+      alert('خطأ: ' + data.message);
+    }
+  })
+  .catch(error => {
+    alert('حدث خطأ: ' + error);
+  });
+}
+
+function editChefCategories(chefId, currentCategories) {
+  document.getElementById('editChefId').value = chefId;
+  
+  // Load categories
+  const categoriesList = document.getElementById('editCategoriesList');
+  categoriesList.innerHTML = '';
+  
+  // Get all categories from the page
+  const allCategories = {{ categories | tojson }};
+  
+  allCategories.forEach(category => {
+    const isSelected = currentCategories.includes(category.name);
+    const label = document.createElement('label');
+    label.style.cssText = 'display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--light-bg); border-radius: 6px; cursor: pointer;';
+    
+    label.innerHTML = `
+      <input type="checkbox" name="category_ids" value="${category.id}" ${isSelected ? 'checked' : ''} style="margin: 0;">
+      <span style="font-size: 1.2em;">${category.icon || '📦'}</span>
+      <span>${category.name}</span>
+    `;
+    
+    categoriesList.appendChild(label);
+  });
+  
+  document.getElementById('editCategoriesModal').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('editCategoriesModal').style.display = 'none';
+}
+
+document.getElementById('editCategoriesForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  const chefId = document.getElementById('editChefId').value;
+  const checkboxes = document.querySelectorAll('input[name="category_ids"]:checked');
+  const categoryIds = Array.from(checkboxes).map(cb => cb.value);
+  
+  fetch(`/admin/chefs/${chefId}/update-categories`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      category_ids: categoryIds
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      location.reload();
+    } else {
+      alert('خطأ: ' + data.message);
+    }
+  })
+  .catch(error => {
+    alert('حدث خطأ: ' + error);
+  });
+});
+</script>
+{% endblock %}

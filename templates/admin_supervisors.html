@@ -1,0 +1,174 @@
+{% extends 'admin_base.html' %}
+{% block title %}إدارة المشرفين{% endblock %}
+{% block admin_content %}
+<div class="admin-section">
+  <h2 style="color: #1f2937; margin-bottom: 24px; display: flex; align-items: center; gap: 8px;">
+    <span>👨‍💼</span>
+    إدارة المشرفين
+  </h2>
+
+  <!-- Add New Supervisor Form -->
+  <div class="add-form-section" style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 24px;">
+    <h3 style="color: #1f2937; margin: 0 0 20px 0; display: flex; align-items: center; gap: 8px;">
+      <span>➕</span>
+      إضافة مشرف جديد
+    </h3>
+    
+    <form method="post" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; align-items: end;">
+      <input type="hidden" name="action" value="add">
+      
+      <div>
+        <label style="display: block; margin-bottom: 4px; font-weight: 500; color: #374151;">اسم المستخدم *</label>
+        <input type="text" name="username" required placeholder="أدخل اسم المستخدم" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em;">
+      </div>
+      
+      <div>
+        <label style="display: block; margin-bottom: 4px; font-weight: 500; color: #374151;">كلمة المرور *</label>
+        <input type="password" name="password" required placeholder="أدخل كلمة المرور" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em;">
+      </div>
+      
+      <div>
+        <label style="display: block; margin-bottom: 4px; font-weight: 500; color: #374151;">الاسم الكامل *</label>
+        <input type="text" name="full_name" required placeholder="أدخل الاسم الكامل" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em;">
+      </div>
+      
+      <div>
+        <label style="display: block; margin-bottom: 4px; font-weight: 500; color: #374151;">رقم الهاتف</label>
+        <input type="text" name="phone" placeholder="أدخل رقم الهاتف" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em;">
+      </div>
+      
+      <div>
+        <button type="submit" class="btn primary" style="padding: 10px 20px; font-size: 1em;">
+          <span>➕</span>
+          إضافة المشرف
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Supervisors List -->
+  <div class="supervisors-list-section" style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+    <h3 style="color: #1f2937; margin: 0 0 20px 0; display: flex; align-items: center; gap: 8px;">
+      <span>📋</span>
+      قائمة المشرفين ({{ supervisors|length }})
+    </h3>
+    
+    {% if supervisors %}
+      <div class="supervisors-table" style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr style="background: #f9fafb;">
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">الاسم الكامل</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">اسم المستخدم</th>
+              <th style="padding: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">رقم الهاتف</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">الحالة</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">تاريخ الإنشاء</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for supervisor in supervisors %}
+              <tr style="{% if not supervisor.is_active %}opacity: 0.6;{% endif %}">
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.2em;">👨‍💼</span>
+                    {{ supervisor.full_name }}
+                  </div>
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-family: monospace; background: #f9fafb;">
+                  {{ supervisor.username }}
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  {% if supervisor.phone %}
+                    <span style="display: flex; align-items: center; gap: 4px;">
+                      <span>📞</span>
+                      {{ supervisor.phone }}
+                    </span>
+                  {% else %}
+                    <span style="color: #9ca3af;">غير محدد</span>
+                  {% endif %}
+                </td>
+                <td style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">
+                  {% if supervisor.is_active %}
+                    <span style="background: #059669; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.8em;">نشط</span>
+                  {% else %}
+                    <span style="background: #6b7280; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.8em;">غير نشط</span>
+                  {% endif %}
+                </td>
+                <td style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb; font-size: 0.9em; color: #6b7280;">
+                  {{ supervisor.created_at[:10] }}
+                </td>
+                <td style="padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">
+                  <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+                    <form method="post" style="display: inline;">
+                      <input type="hidden" name="action" value="toggle_status">
+                      <input type="hidden" name="supervisor_id" value="{{ supervisor.id }}">
+                      <button type="submit" class="btn" style="padding: 6px 12px; font-size: 0.8em; background: {% if supervisor.is_active %}#f59e0b{% else %}#059669{% endif %}; color: white;">
+                        {% if supervisor.is_active %}إلغاء تفعيل{% else %}تفعيل{% endif %}
+                      </button>
+                    </form>
+                    
+                    <form method="post" style="display: inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذا المشرف؟')">
+                      <input type="hidden" name="action" value="delete">
+                      <input type="hidden" name="supervisor_id" value="{{ supervisor.id }}">
+                      <button type="submit" class="btn" style="padding: 6px 12px; font-size: 0.8em; background: #ef4444; color: white;">
+                        حذف
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: #6b7280;">
+        <p style="font-size: 1.2em; margin: 0;">لا يوجد مشرفين مسجلين</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.add-form-section input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.supervisors-table table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.supervisors-table th {
+  font-weight: 600;
+  color: #374151;
+}
+
+.supervisors-table tr:hover {
+  background: #f9fafb;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+@media (max-width: 768px) {
+  .add-form-section form {
+    grid-template-columns: 1fr !important;
+  }
+  
+  .supervisors-table {
+    font-size: 0.9em;
+  }
+  
+  .supervisors-table th,
+  .supervisors-table td {
+    padding: 8px !important;
+  }
+}
+</style>
+{% endblock %}

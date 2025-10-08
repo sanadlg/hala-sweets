@@ -1,0 +1,580 @@
+{% extends 'base.html' %}
+{% block title %}لوحة تحكم الشيف - {{ chef.full_name }}{% endblock %}
+{% block content %}
+<div class="container">
+  <!-- Header -->
+  <div class="app-header">
+    <div>
+      <h1 style="margin: 0; color: var(--text);">👨‍🍳 مرحباً {{ chef.full_name }}</h1>
+      <p style="margin: 4px 0 0 0; color: var(--muted);">لوحة تحكم الشيف</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <a href="{{ url_for('chef_balance') }}" class="btn" style="background: var(--success); color: white; text-decoration: none;">
+        💰 رصيدي ({{ "%.2f"|format(monthly_balance) }} د.ل)
+      </a>
+      <a href="#" onclick="showOrderSummary(); return false;" class="btn" style="background: var(--primary); color: white; text-decoration: none;">
+        📊 عرض الإجماليات
+      </a>
+      <a href="{{ url_for('chef_orders') }}" class="btn" style="background: var(--primary); color: white; text-decoration: none;">
+        📋 عرض الطلبيات
+      </a>
+      <a href="{{ url_for('chef_logout') }}" class="btn" style="background: var(--danger); color: white; text-decoration: none;">
+        تسجيل خروج
+      </a>
+    </div>
+  </div>
+
+  <!-- Flash Messages -->
+  <div class="flash-wrapper">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Monthly Balance Card -->
+  <div class="card" style="margin-bottom: 24px; background: linear-gradient(135deg, #10b981, #059669); color: white;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h3 style="margin: 0 0 8px 0; color: white;">💰 رصيدك الشهري</h3>
+        <p style="margin: 0; opacity: 0.9; font-size: 0.9em;">شهر {{ current_month }}</p>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 2.5em; font-weight: bold; margin-bottom: 4px;">{{ "%.2f"|format(monthly_balance) }}</div>
+        <div style="font-size: 0.9em; opacity: 0.9;">دينار ليبي</div>
+      </div>
+    </div>
+    <div style="margin-top: 16px;">
+      <a href="{{ url_for('chef_balance') }}" class="btn" style="background: rgba(255,255,255,0.2); color: white; text-decoration: none; border: 1px solid rgba(255,255,255,0.3);">
+        📊 عرض التفاصيل
+      </a>
+    </div>
+  </div>
+
+  <!-- Recent Transactions -->
+  {% if recent_transactions %}
+  <div class="card" style="margin-bottom: 24px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">💳 المعاملات الأخيرة</h3>
+    <div class="list">
+      {% for transaction in recent_transactions %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; margin-bottom: 8px; background: var(--light-bg); border-radius: 8px;">
+          <div>
+            <div style="font-weight: 600; color: var(--text);">{{ transaction.product_name }}</div>
+            <div style="font-size: 0.85em; color: var(--muted);">
+              {{ transaction.description }} - {{ transaction.received_quantity }} قطعة
+            </div>
+            <div style="font-size: 0.8em; color: var(--muted);">
+              {{ transaction.created_at[:16] }}
+            </div>
+          </div>
+          <div style="text-align: right; color: var(--success); font-weight: bold; font-size: 1.1em;">
+            +{{ "%.2f"|format(transaction.amount) }} د.ل
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div style="text-align: center; margin-top: 12px;">
+      <a href="{{ url_for('chef_balance') }}" class="btn" style="background: var(--primary); color: white; text-decoration: none;">
+        عرض جميع المعاملات
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Categories Summary -->
+  <div class="card" style="margin-bottom: 24px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📂 التصنيفات المخصصة لك</h3>
+    <div class="categories-grid">
+      {% for category in categories %}
+        <div class="category-item" style="text-decoration: none;">
+          <div class="category-icon">{{ category.icon or '📦' }}</div>
+          <div class="category-name">{{ category.name }}</div>
+        </div>
+      {% else %}
+        <div style="text-align: center; padding: 20px; color: var(--muted);">
+          <div style="font-size: 2em; margin-bottom: 8px;">📦</div>
+          <p>لا توجد تصنيفات مخصصة لك</p>
+          <p style="font-size: 0.9em;">يرجى التواصل مع المسؤول</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Today's Orders Summary -->
+  <div class="card">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📋 طلبيات اليوم ({{ selected_date }})</h3>
+    
+    {% if orders %}
+      <div class="list">
+        {% for order in orders %}
+          <div class="card" style="margin-bottom: 12px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <h4 style="margin: 0; color: var(--text);">الطلب #{{ order['id'] }}</h4>
+              <span class="status-badge status-accepted" style="padding: 4px 12px; border-radius: 12px; font-size: 0.8em; font-weight: 600; background: #d1fae5; color: #065f46;">
+                مقبول
+              </span>
+            </div>
+            
+            <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+              <strong>الزبون:</strong> {{ order['user_name'] or 'غير محدد' }}
+            </p>
+            <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+              <strong>الوقت:</strong> {{ order['created_at'] }}
+            </p>
+            
+            <div style="margin-top: 12px;">
+              <h5 style="margin: 0 0 8px 0; color: var(--text); font-size: 0.9em;">المنتجات المطلوبة:</h5>
+              {% for item in order['items'] %}
+                <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: var(--muted); margin-bottom: 4px; padding: 4px 8px; background: var(--light-bg); border-radius: 6px;">
+                  <span>
+                    {{ item.product_name }}
+                    {% if item.variant_name %} - {{ item.variant_name }}{% endif %}
+                    {% if item.size %} ({{ item.size }}){% endif %}
+                    <span style="color: var(--primary); font-weight: 600;">x{{ item.quantity }}</span>
+                  </span>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      
+      <div style="text-align: center; margin-top: 16px;">
+        <a href="{{ url_for('chef_orders') }}" class="btn primary">
+          عرض جميع الطلبيات
+        </a>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">📋</div>
+        <h3>لا توجد طلبيات اليوم</h3>
+        <p>جميع الطلبيات المقبولة لتصنيفاتك ستظهر هنا</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.status-accepted {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.categories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.category-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 8px;
+  border-radius: 12px;
+  background: var(--light-bg);
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.category-item:hover {
+  background: var(--primary);
+  color: white;
+  transform: translateY(-2px);
+}
+
+.category-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5em;
+  margin-bottom: 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.category-name {
+  font-size: 0.8em;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Modal Styles */
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+  background-color: white;
+  margin: 5% auto;
+  padding: 20px;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid var(--border);
+}
+
+.close {
+  color: var(--muted);
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.close:hover {
+  color: var(--danger);
+}
+
+.summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  margin-bottom: 10px;
+  background: var(--light-bg);
+  border-radius: 8px;
+  border-right: 4px solid var(--primary);
+}
+
+.summary-category {
+  font-weight: 600;
+  color: var(--text);
+  font-size: 1.1em;
+}
+
+.summary-total {
+  font-weight: 700;
+  color: var(--primary);
+  font-size: 1.2em;
+}
+
+.summary-grand-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  margin-top: 20px;
+  background: var(--primary);
+  color: white;
+  border-radius: 8px;
+  font-size: 1.3em;
+  font-weight: 700;
+}
+</style>
+
+<!-- Order Summary Modal -->
+<div id="orderSummaryModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 style="margin: 0; color: var(--text);">📊 إجمالي الكميات حسب المنتج</h2>
+      <span class="close" onclick="closeOrderSummary()">&times;</span>
+    </div>
+    <div id="summaryContent">
+      <div style="text-align: center; padding: 40px;">
+        <div style="font-size: 2em; margin-bottom: 16px;">⏳</div>
+        <p>جاري تحميل البيانات...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showOrderSummary() {
+  const modal = document.getElementById('orderSummaryModal');
+  modal.style.display = 'block';
+  
+  // Load summary data
+  fetch('/chef/orders/summary')
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        displaySummary(data.summary);
+      } else {
+        document.getElementById('summaryContent').innerHTML = `
+          <div style="text-align: center; padding: 40px; color: var(--danger);">
+            <div style="font-size: 2em; margin-bottom: 16px;">❌</div>
+            <p>حدث خطأ في تحميل البيانات</p>
+            <p style="font-size: 0.9em;">${data.message || ''}</p>
+          </div>
+        `;
+      }
+    })
+    .catch(error => {
+      console.error('Error:', error);
+      document.getElementById('summaryContent').innerHTML = `
+        <div style="text-align: center; padding: 40px; color: var(--danger);">
+          <div style="font-size: 2em; margin-bottom: 16px;">❌</div>
+          <p>حدث خطأ في الاتصال</p>
+        </div>
+      `;
+    });
+}
+
+function closeOrderSummary() {
+  document.getElementById('orderSummaryModal').style.display = 'none';
+}
+
+function displaySummary(summary) {
+  const content = document.getElementById('summaryContent');
+  
+  if (!summary || summary.length === 0) {
+    content.innerHTML = `
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 2em; margin-bottom: 16px;">📊</div>
+        <p>لا توجد طلبات اليوم</p>
+      </div>
+    `;
+    return;
+  }
+  
+  let html = '';
+  let grandTotal = 0;
+  
+  summary.forEach(item => {
+    grandTotal += item.total;
+    
+    // Build product name with variant and size if available
+    let productName = item.product_name;
+    if (item.variant_name) {
+      productName += ` - ${item.variant_name}`;
+    }
+    if (item.size) {
+      productName += ` (${item.size})`;
+    }
+    
+    html += `
+      <div class="summary-item">
+        <div class="summary-category">
+          ${item.icon || '📦'} ${productName}
+          <div style="font-size: 0.8em; color: var(--muted); margin-top: 2px;">
+            ${item.category_name}
+          </div>
+        </div>
+        <div class="summary-total">
+          ${item.total} قطعة
+        </div>
+      </div>
+    `;
+  });
+  
+  html += `
+    <div class="summary-grand-total">
+      <span>إجمالي القطع:</span>
+      <span>${grandTotal} قطعة</span>
+    </div>
+  `;
+  
+  content.innerHTML = html;
+}
+
+// Close modal when clicking outside of it
+window.onclick = function(event) {
+  const modal = document.getElementById('orderSummaryModal');
+  if (event.target == modal) {
+    modal.style.display = 'none';
+  }
+}
+
+// Real-time notifications
+let eventSource;
+
+function startNotifications() {
+  if (eventSource) {
+    eventSource.close();
+  }
+  
+  eventSource = new EventSource('/chef/notifications');
+  
+  eventSource.onmessage = function(event) {
+    if (event.data) {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'new_order') {
+          showNewOrderNotification(data);
+          // Add new order to the list without reloading
+          addNewOrderToList(data);
+        }
+      } catch (e) {
+        console.log('Error parsing notification:', e);
+      }
+    }
+  };
+  
+  eventSource.onerror = function(event) {
+    console.log('SSE error:', event);
+    // Reconnect after 5 seconds
+    setTimeout(startNotifications, 5000);
+  };
+}
+
+function showNewOrderNotification(data) {
+  // Create notification element
+  const notification = document.createElement('div');
+  notification.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: var(--primary);
+    color: white;
+    padding: 16px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 10000;
+    max-width: 300px;
+    animation: slideIn 0.3s ease-out;
+  `;
+  
+  notification.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <div style="font-size: 1.5em;">🔔</div>
+      <div>
+        <div style="font-weight: bold; margin-bottom: 4px;">طلب جديد!</div>
+        <div style="font-size: 0.9em; opacity: 0.9;">
+          الطلب #${data.order_id} من ${data.user_name}
+        </div>
+        <div style="font-size: 0.8em; opacity: 0.8; margin-top: 4px;">
+          ${data.items_count} منتج
+        </div>
+      </div>
+    </div>
+  `;
+  
+  document.body.appendChild(notification);
+  
+  // Remove notification after 3 seconds (faster)
+  setTimeout(() => {
+    notification.remove();
+  }, 3000);
+}
+
+function addNewOrderToList(data) {
+  // Get the orders list container
+  const ordersList = document.querySelector('.list');
+  if (!ordersList) return;
+  
+  // Create new order element
+  const newOrderElement = document.createElement('div');
+  newOrderElement.className = 'card';
+  newOrderElement.style.cssText = `
+    margin-bottom: 12px; 
+    padding: 16px;
+    animation: slideInFromTop 0.5s ease-out;
+  `;
+  
+  newOrderElement.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <h4 style="margin: 0; color: var(--text);">الطلب #${data.order_id}</h4>
+      <span class="status-badge status-accepted" style="padding: 4px 12px; border-radius: 12px; font-size: 0.8em; font-weight: 600; background: #d1fae5; color: #065f46;">
+        مقبول
+      </span>
+    </div>
+    
+    <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+      <strong>الزبون:</strong> ${data.user_name || 'غير محدد'}
+    </p>
+    <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+      <strong>الوقت:</strong> ${new Date().toLocaleString('en-US')}
+    </p>
+    
+    <div style="margin-top: 12px;">
+      <h5 style="margin: 0 0 8px 0; color: var(--text); font-size: 0.9em;">المنتجات المطلوبة:</h5>
+      <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: var(--muted); margin-bottom: 4px; padding: 4px 8px; background: var(--light-bg); border-radius: 6px;">
+        <span>
+          ${data.items_count} منتج
+          <span style="color: var(--primary); font-weight: 600;">x${data.items_count}</span>
+        </span>
+      </div>
+    </div>
+  `;
+  
+  // Add to the top of the list
+  ordersList.insertBefore(newOrderElement, ordersList.firstChild);
+  
+  // Add pulse effect
+  newOrderElement.style.animation = 'pulse 2s ease-in-out';
+  setTimeout(() => {
+    newOrderElement.style.animation = '';
+  }, 2000);
+}
+
+// Start notifications when page loads
+document.addEventListener('DOMContentLoaded', function() {
+  startNotifications();
+});
+
+// Add CSS animations
+const style = document.createElement('style');
+style.textContent = `
+  @keyframes slideIn {
+    from {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+  
+  @keyframes slideInFromTop {
+    from {
+      transform: translateY(-20px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  
+  @keyframes pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+    }
+    70% {
+      box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+    }
+  }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}تسجيل حساب جديد{% endblock %}
+{% block content %}
+<div style="max-width: 400px; margin: 50px auto; padding: 20px;">
+  <div class="card">
+    <h2 style="text-align: center; margin-bottom: 30px; display: flex; align-items: center; justify-content: center; gap: 12px;">
+      <span style="font-size: 1.5em;">📝</span>
+      تسجيل حساب جديد
+    </h2>
+    
+    <form method="post">
+      <label>الاسم الكامل</label>
+      <input type="text" name="full_name" required placeholder="أدخل الاسم الكامل" />
+      
+      <label>اسم المستخدم</label>
+      <input type="text" name="username" required placeholder="أدخل اسم المستخدم" />
+      
+      <label>رقم الهاتف</label>
+      <input type="text" name="phone" placeholder="أدخل رقم الهاتف" />
+      
+      <label>كلمة المرور</label>
+      <input type="password" name="password" required placeholder="أدخل كلمة المرور" />
+      
+      <label>تأكيد كلمة المرور</label>
+      <input type="password" name="confirm_password" required placeholder="أكد كلمة المرور" />
+      
+      <div style="margin-top: 20px;">
+        <button class="btn primary" type="submit" style="width: 100%;">تسجيل</button>
+      </div>
+    </form>
+    
+    <div style="text-align: center; margin-top: 20px;">
+      <p>لديك حساب بالفعل؟ <a href="{{ url_for('user_login') }}" style="color: var(--primary);">سجل دخول</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,310 @@
+{% extends 'admin_base.html' %}
+{% block title %}إدارة الطلبات{% endblock %}
+{% block admin_content %}
+<div class="card">
+  <h2 style="display: flex; align-items: center; gap: 12px;">
+    <span style="font-size: 1.5em;">📋</span>
+    إدارة الطلبات
+  </h2>
+  
+  <!-- Filter Section -->
+  <div style="display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap;">
+    <div>
+      <label>فلتر الحالة:</label>
+      <select id="statusFilter" onchange="filterOrders()">
+        <option value="">الكل</option>
+        <option value="pending">معلق</option>
+        <option value="accepted">مقبول</option>
+        <option value="rejected">مرفوض</option>
+      </select>
+    </div>
+    <div>
+      <label>من تاريخ:</label>
+      <input type="date" id="dateFrom" onchange="filterOrders()" />
+    </div>
+    <div>
+      <label>إلى تاريخ:</label>
+      <input type="date" id="dateTo" onchange="filterOrders()" />
+    </div>
+  </div>
+
+  <!-- Orders List -->
+  <div id="ordersList">
+    {% for order in orders %}
+      <div class="order-item" data-order-id="{{ order['id'] }}" data-status="{{ order['status'] or 'pending' }}" data-date="{{ order['created_at'][:10] }}">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div>
+            <h3 style="margin: 0;">الطلب #{{ order['id'] }}</h3>
+            <p style="margin: 4px 0; color: var(--muted);">{{ order['user_name'] or 'مستخدم' }}</p>
+            <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">{{ order['created_at'] }}</p>
+          </div>
+          <div>
+            <span class="status-badge status-{{ order['status'] or 'pending' }}">
+              {% if order['status'] == 'pending' %}في الانتظار{% elif order['status'] == 'accepted' %}تم قبولها{% elif order['status'] == 'rejected' %}مرفوض{% else %}معلق{% endif %}
+            </span>
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 12px;">
+          <strong>المنتجات:</strong>
+          <ul style="margin: 8px 0; padding-right: 20px;">
+            {% for item in order['items'] %}
+              <li style="display:flex; justify-content: space-between; align-items:center; gap:8px;">
+                <span>
+                  {{ item.product_name }}{% if item.variant_name %} - {{ item.variant_name }}{% endif %}
+                  ({{ item.quantity }})
+                </span>
+                {% if not order['status'] or order['status'] == 'pending' %}
+                <button class="btn danger" style="padding:2px 8px; font-size:0.75em;" onclick="removeOrderItem({{ order['id'] }}, {{ item.get('order_item_id', 0) or 0 }})">إزالة</button>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid var(--border);">
+          <div style="font-weight: bold;">
+            الإجمالي: {{ order['total'] }} د.ل
+          </div>
+          <div style="display: flex; gap: 8px;" class="order-actions">
+            {% if not order['status'] or order['status'] == 'pending' %}
+              <button onclick="updateOrderStatus({{ order['id'] }}, 'accepted')" class="btn primary action-btn" style="font-size: 0.8em;">
+                قبول
+              </button>
+              <button onclick="updateOrderStatus({{ order['id'] }}, 'rejected')" class="btn danger action-btn" style="font-size: 0.8em;">
+                رفض
+              </button>
+            {% endif %}
+            <button onclick="printOrder({{ order['id'] }})" class="btn" style="font-size: 0.8em;">
+              طباعة
+            </button>
+            <button onclick="viewOrderDetails({{ order['id'] }})" class="btn" style="font-size: 0.8em;">
+              تفاصيل
+            </button>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">📋</div>
+        <h3>لا توجد طلبات</h3>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Order Details Modal -->
+<div id="orderDetailsModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; padding: 20px; border-radius: 8px; width: 600px; max-width: 90%; max-height: 80%; overflow-y: auto;">
+    <h3>تفاصيل الطلب</h3>
+    <div id="orderDetailsContent"></div>
+    <div style="display: flex; gap: 8px; margin-top: 16px;">
+      <button onclick="closeOrderDetails()" class="btn">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.status-accepted {
+  background: #d1fae5;
+  color: #065f46;
+}
+.status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.order-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+</style>
+
+<script>
+function filterOrders() {
+  const statusFilter = document.getElementById('statusFilter').value;
+  const dateFrom = document.getElementById('dateFrom').value;
+  const dateTo = document.getElementById('dateTo').value;
+  
+  const orders = document.querySelectorAll('.order-item');
+  
+  orders.forEach(order => {
+    const orderStatus = order.dataset.status;
+    const orderDate = order.dataset.date;
+    
+    let show = true;
+    
+    if (statusFilter && orderStatus !== statusFilter) {
+      show = false;
+    }
+    
+    if (dateFrom && orderDate < dateFrom) {
+      show = false;
+    }
+    
+    if (dateTo && orderDate > dateTo) {
+      show = false;
+    }
+    
+    order.style.display = show ? 'block' : 'none';
+  });
+}
+
+function updateOrderStatus(orderId, status) {
+  console.log('updateOrderStatus called:', orderId, status);
+  
+  const confirmMessage = status === 'accepted' 
+    ? 'هل تريد قبول هذا الطلب؟'
+    : 'هل تريد رفض هذا الطلب؟';
+    
+  if (!confirm(confirmMessage)) {
+    return;
+  }
+  
+  console.log('Sending request...');
+  
+  fetch('/admin/orders/update-status', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      order_id: orderId,
+      status: status
+    })
+  })
+  .then(response => {
+    console.log('Response received:', response);
+    return response.json();
+  })
+  .then(data => {
+    console.log('Data:', data);
+    if (data.success) {
+      alert(status === 'accepted' ? '✅ تم قبول الطلب!' : '❌ تم رفض الطلب!');
+      location.reload();
+    } else {
+      alert('حدث خطأ: ' + data.message);
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('حدث خطأ: ' + error);
+  });
+}
+
+function printOrder(orderId) {
+  window.open(`/orders/${orderId}/print`, '_blank');
+}
+
+function viewOrderDetails(orderId) {
+  fetch(`/api/orders/${orderId}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.order && data.items) {
+        const content = document.getElementById('orderDetailsContent');
+        content.innerHTML = `
+          <div style="margin-bottom: 16px;">
+            <h4>بيانات الطلب</h4>
+            <p><strong>رقم الطلب:</strong> #${data.order.id}</p>
+            <p><strong>الفرع:</strong> ${data.order.branch_name}</p>
+            <p><strong>التاريخ:</strong> ${data.order.created_at}</p>
+          </div>
+          
+          <div>
+            <h4>المنتجات</h4>
+            <table style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #f5f5f5;">
+                  <th style="border: 1px solid #ddd; padding: 8px; text-align: right;">المنتج</th>
+                  <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">الكمية</th>
+                  <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">السعر</th>
+                  <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">المجموع</th>
+                  <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">إجراء</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.items.map(item => `
+                  <tr>
+                    <td style="border: 1px solid #ddd; padding: 8px;">
+                      ${item.product_name}${item.variant_name ? ' - ' + item.variant_name : ''}
+                    </td>
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${item.quantity}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${item.unit_price} د.ل</td>
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${(item.unit_price * item.quantity).toFixed(2)} د.ل</td>
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">
+                      ${(!data.order.status || data.order.status === 'pending') ? `<button class='btn danger' style='padding:4px 8px;font-size:0.8em' onclick='removeItemFromModal(${data.order.id}, ${item.order_item_id})'>إزالة</button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        document.getElementById('orderDetailsModal').style.display = 'flex';
+      }
+    })
+    .catch(error => {
+      alert('حدث خطأ في تحميل تفاصيل الطلب: ' + error);
+    });
+}
+
+function closeOrderDetails() {
+  document.getElementById('orderDetailsModal').style.display = 'none';
+}
+
+// Set default date to today
+document.addEventListener('DOMContentLoaded', function() {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('dateTo').value = today;
+});
+
+function removeOrderItem(orderId, orderItemId){
+  if(!orderItemId){ return; }
+  if(!confirm('هل تريد إزالة هذا الصنف من الطلب؟')) return;
+  fetch(`/admin/orders/${orderId}/remove-item`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({order_item_id: orderItemId})
+  }).then(r=>r.json()).then(d=>{
+    if(d.success){
+      location.reload();
+    }else{
+      alert(d.message||'تعذر إزالة الصنف');
+    }
+  }).catch(e=>alert('حدث خطأ: '+e));
+}
+
+function removeItemFromModal(orderId, orderItemId){
+  if(!confirm('إزالة هذا الصنف من الطلب؟')) return;
+  fetch(`/admin/orders/${orderId}/remove-item`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({order_item_id: orderItemId})
+  }).then(r=>r.json()).then(d=>{
+    if(d.success){
+      // Refresh modal and list
+      viewOrderDetails(orderId);
+      setTimeout(()=>location.reload(), 300);
+    }else{
+      alert(d.message||'تعذر إزالة الصنف');
+    }
+  }).catch(e=>alert('حدث خطأ: '+e));
+}
+// Real-time notifications - DISABLED for PythonAnywhere compatibility
+function startNotifications() {
+  console.log('SSE notifications disabled for PythonAnywhere');
+}
+</script>
+{% endblock %}

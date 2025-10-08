@@ -1,0 +1,1022 @@
+{% extends 'base.html' %}
+{% block title %}الطلبات - {{ user.full_name }}{% endblock %}
+{% block content %}
+<div class="mobile-container">
+  <!-- Header -->
+  <div class="mobile-header">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h2 style="margin: 0; color: var(--text);">مرحباً {{ user.full_name }}</h2>
+      <div style="display: flex; gap: 12px;">
+        <button onclick="toggleMyOrders()" class="btn" style="background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 0.8em;">
+          📋 طلباتي
+        </button>
+        <a href="{{ url_for('user_logout') }}" class="btn" style="font-size: 0.8em;">تسجيل خروج</a>
+      </div>
+    </div>
+    <div style="margin-top: 8px; color: var(--muted); font-size: 0.95em;">
+      <strong>المستحق عليك:</strong>
+      <span style="font-weight:700; color: {% if (current_balance or 0) > 0 %}var(--danger){% elif (current_balance or 0) < 0 %}var(--success){% else %}var(--muted){% endif %};">
+        {{ current_balance or 0 }} د.ل
+      </span>
+      {% if (current_balance or 0) > 0 %}
+        <small style="display: block; color: var(--danger); margin-top: 4px;">⚠️ لديك دين مستحق</small>
+      {% elif (current_balance or 0) < 0 %}
+        <small style="display: block; color: var(--success); margin-top: 4px;">✅ لديك رصيد فائض</small>
+      {% else %}
+        <small style="display: block; color: var(--muted); margin-top: 4px;">✓ حسابك متوازن</small>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Orders Closed Notice -->
+  {% if not orders_enabled %}
+  <div style="background: #fee2e2; border: 2px solid #dc2626; border-radius: 12px; padding: 20px; margin: 16px; text-align: center;">
+    <div style="font-size: 3em; margin-bottom: 12px;">🔒</div>
+    <h3 style="margin: 0 0 8px 0; color: #dc2626;">الطلبات مغلقة حالياً</h3>
+    <p style="margin: 0; color: #991b1b;">تم إكمال استقبال الطلبات لهذا اليوم. يرجى المحاولة غداً.</p>
+  </div>
+  {% endif %}
+
+  <!-- Categories Navigation -->
+  <div class="categories-nav" style="margin-bottom: 20px;">
+    <div class="categories-tabs" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+      {% for category in categories %}
+        <button class="category-tab" data-category="{{ category.name }}" onclick="console.log('Button clicked for {{ category.name }}'); switchCategory('{{ category.name }}')" 
+                style="padding: 12px 20px; border: 2px solid var(--border); border-radius: 25px; background: white; color: var(--text); cursor: pointer; transition: all 0.3s; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.2em;">{{ category.icon or '📦' }}</span>
+          {{ category.name }}
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Products Display -->
+  <div class="products-container" style="padding: 0 16px; padding-bottom: 120px;">
+    {% for category in categories %}
+    <div id="category-{{ loop.index }}" class="category-section" data-category="{{ category.name }}" style="display: {% if loop.first %}block{% else %}none{% endif %};">
+      <h3 class="category-title" style="margin: 0 0 20px 0; color: var(--text); display: flex; align-items: center; gap: 12px; font-size: 1.5em;">
+        <span style="font-size: 1.2em;">{{ category.icon or '📦' }}</span>
+        {{ category.name }}
+      </h3>
+      
+      {% if products_by_category.get(category.name) %}
+        {% set category_data = products_by_category[category.name] %}
+        <p style="color: var(--muted); margin-bottom: 16px;">تم العثور على {{ category_data.products|length }} منتج</p>
+        
+        
+        <!-- Regular Products Grid for all categories -->
+        <div class="products-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px;">
+          {% for product in category_data.products %}
+            <div class="product-card" data-product-id="{{ product.id }}" onclick="selectProduct({{ product.id }}, '{{ product.name|e }}', '{{ product.image_path|e }}', {{ product.price }})"
+                 style="background: white; border-radius: 16px; overflow: hidden; cursor: pointer; transition: all 0.3s; border: 3px solid transparent; box-shadow: 0 4px 12px rgba(0,0,0,0.1); position: relative;">
+              <img src="{{ product.image_path if product.image_path.startswith('http') else '/' + product.image_path }}" 
+                   alt="{{ product.name }}" 
+                   style="width: 100%; height: 120px; object-fit: cover;">
+              <div style="padding: 12px;">
+                <h4 style="margin: 0 0 8px 0; color: var(--text); font-size: 0.9em;">{{ product.name }}</h4>
+                <p style="margin: 0; color: var(--primary); font-weight: 700; font-size: 1em;">{{ product.price }} د.ل</p>
+                <div class="product-overlay" style="position: absolute; top: 8px; right: 8px; background: var(--primary); color: white; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; opacity: 0; transition: opacity 0.3s;">✓</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="text-align: center; padding: 40px; color: var(--muted);">
+          <div style="font-size: 3em; margin-bottom: 16px;">📦</div>
+          <h3>لا توجد منتجات في هذا التصنيف</h3>
+          <p>يرجى إضافة منتجات من لوحة الإدارة</p>
+        </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Selection Controls -->
+  <div class="selection-controls" id="selectionControls" style="display: none;">
+    <div class="quantity-controls">
+      <span class="quantity-label">الكمية:</span>
+      <div class="quantity-buttons">
+        <button class="qty-btn" onclick="changeQuantity(-1)">-</button>
+        <input type="number" id="quantityInput" value="1" min="1" style="width: 60px; text-align: center; border: 2px solid var(--border); border-radius: 8px; font-size: 1.1em;" onchange="updateQuantityFromInput()">
+        <button class="qty-btn" onclick="changeQuantity(1)">+</button>
+      </div>
+    </div>
+    
+    <div class="size-selection" id="sizeSelection" style="display: none;">
+      <h4 style="margin: 0 0 12px 0; color: var(--text);">اختر الحجم</h4>
+      <div class="sizes-grid" style="display: flex; gap: 8px; flex-wrap: wrap;">
+        {% for size in sizes %}
+          <div class="size-option" data-size-id="{{ size.id }}" data-price="{{ size.price_modifier }}" style="padding: 12px 20px; border: 2px solid var(--border); border-radius: 20px; background: white; color: var(--text); cursor: pointer; transition: all 0.2s; font-weight: 500;">
+            {{ size.name }} - {{ size.price_modifier }} د.ل
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    
+    <button class="add-to-cart-btn" id="addToCartBtn" onclick="addSelectedToCart()" style="background: var(--primary); color: white; border: none; padding: 12px 24px; border-radius: 25px; cursor: pointer; font-weight: 600; font-size: 1em;">
+      أضف للسلة
+    </button>
+  </div>
+
+  <!-- Bottom Cart Bar -->
+  <div class="cart-summary" id="cartSummary" style="position: fixed; bottom: 0; left: 0; right: 0; background: var(--primary); color: white; padding: 16px; z-index: 1000; box-shadow: 0 -4px 12px rgba(0,0,0,0.2); display: block;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span style="font-size: 1.2em;">🛒</span>
+        <span style="font-weight: 600;">السلة <span id="cartCount">0</span></span>
+      </div>
+      <button id="toggleCartBtn" style="background: rgba(255,255,255,0.2); color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 0.9em;">
+        عرض التفاصيل
+      </button>
+    </div>
+    
+    <div id="cartDetails" style="display: none; max-height: 200px; overflow-y: auto; margin-bottom: 12px;">
+      <div id="cartItems">
+        <div style="text-align: center; padding: 20px; color: var(--muted);">السلة فارغة</div>
+      </div>
+    </div>
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.2);">
+      <div style="display: flex; flex-direction: column;">
+        <span style="font-weight: 600; font-size: 1.1em;">الإجمالي: <span id="cartTotal">0</span> د.ل</span>
+        <span style="font-size: 0.8em; opacity: 0.8;" id="cartItemsCount">0 عنصر</span>
+      </div>
+      <button id="checkoutBtn" style="background: white; color: var(--primary); border: none; padding: 12px 24px; border-radius: 25px; cursor: pointer; font-weight: 600; font-size: 1em; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+        إتمام الطلب
+      </button>
+    </div>
+  </div>
+
+  <!-- My Orders -->
+  <div class="my-orders" id="myOrdersSection" style="padding: 16px; padding-bottom: 120px; display: none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h3 style="margin: 0; color: var(--text);">طلباتي</h3>
+      <button onclick="checkOrderNotifications()" class="btn" style="background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 0.9em;">
+        🔔 فحص الإشعارات
+      </button>
+    </div>
+    <div id="myOrders">
+      {% for order in orders %}
+        <div class="order-item" data-order-id="{{ order['id'] }}" style="background: white; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h4 style="margin: 0;">الطلب #{{ order['id'] }}</h4>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="status-badge status-{{ order['status'] }}" style="padding: 4px 12px; border-radius: 12px; font-size: 0.8em; font-weight: 600;">
+                {% if order['status'] == 'pending' %}في الانتظار{% elif order['status'] == 'accepted' %}تم قبولها{% elif order['status'] == 'rejected' %}مرفوض{% endif %}
+              </span>
+              <span class="status-icon {{ order['status'] }}" style="font-size: 1.2em;">
+                {% if order['status'] == 'pending' %}⏳{% elif order['status'] == 'accepted' %}✅{% elif order['status'] == 'rejected' %}❌{% endif %}
+              </span>
+            </div>
+          </div>
+          <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">تاريخ الطلب: {{ order['created_at'] }}</p>
+          {% if order['status'] == 'accepted' %}
+            <p style="margin: 4px 0; color: var(--success); font-weight: 600; font-size: 0.9em;">✅ تم قبول الطلبية - سيكون جاهزاً في اليوم التالي</p>
+          {% elif order['status'] == 'pending' %}
+            <p style="margin: 4px 0; color: var(--warning); font-weight: 600; font-size: 0.9em;">⏳ الطلبية في انتظار المراجعة</p>
+          {% elif order['status'] == 'rejected' %}
+            <p style="margin: 4px 0; color: var(--danger); font-weight: 600; font-size: 0.9em;">❌ تم رفض الطلبية</p>
+          {% endif %}
+          <p style="margin: 4px 0; color: var(--text); font-weight: 600;">الإجمالي: {{ order['total'] }} د.ل</p>
+          <div style="margin-top: 8px;">
+            {% for item in order['items'] %}
+              <div style="display: flex; justify-content: space-between; font-size: 0.9em; color: var(--muted);">
+                <span>{{ item['product_name'] }} x{{ item['quantity'] }}</span>
+                <span>{{ item['unit_price'] * item['quantity'] }} د.ل</span>
+              </div>
+            {% endfor %}
+          </div>
+          <div style="margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end;">
+            {% if order['status'] == 'pending' %}
+              <button onclick="editOrder({{ order['id'] }})" class="btn" style="background: var(--warning); color: white; border: none; padding: 6px 12px; border-radius: 16px; cursor: pointer; font-size: 0.8em;">
+                ✏️ تعديل الطلبية
+              </button>
+            {% endif %}
+            <button onclick="viewOrderDetails({{ order['id'] }})" class="btn" style="background: var(--primary); color: white; border: none; padding: 6px 12px; border-radius: 16px; cursor: pointer; font-size: 0.8em;">
+              👁️ عرض التفاصيل
+            </button>
+          </div>
+        </div>
+      {% else %}
+        <div style="text-align: center; padding: 40px; color: var(--muted);">
+          <div style="font-size: 3em; margin-bottom: 16px;">📋</div>
+          <h3>لا توجد طلبات بعد</h3>
+          <p>اختر المنتجات المطلوبة وأضفها للسلة</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<style>
+:root {
+  --primary: #ef4444;
+  --primary-dark: #dc2626;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --light: #f9fafb;
+  --border: #e5e7eb;
+}
+
+.mobile-container {
+  max-width: 100%;
+  margin: 0 auto;
+  background: var(--light);
+  min-height: 100vh;
+  position: relative;
+}
+
+.mobile-header {
+  background: white;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.category-tab.active {
+  background: var(--primary) !important;
+  color: white !important;
+  border-color: var(--primary) !important;
+}
+
+.product-card:hover, .gallery-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+  border-color: var(--primary);
+}
+
+.product-card:hover .product-overlay, .gallery-item:hover .product-overlay {
+  opacity: 1;
+}
+
+.selection-controls {
+  position: fixed;
+  bottom: 80px;
+  left: 16px;
+  right: 16px;
+  background: white;
+  padding: 20px;
+  border-radius: 16px;
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+  z-index: 1001;
+}
+
+.quantity-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.quantity-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.qty-btn {
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--border);
+  background: white;
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 1.2em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qty-btn:hover {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+.size-option:hover, .size-option.selected {
+  background: var(--primary) !important;
+  color: white !important;
+  border-color: var(--primary) !important;
+}
+
+
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-accepted {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* Category sections are controlled by JavaScript */
+
+/* Show my orders section when toggled */
+.my-orders {
+  display: none;
+}
+
+.my-orders.show {
+  display: block !important;
+}
+
+
+@media (max-width: 768px) {
+  .products-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
+    gap: 16px !important;
+  }
+  
+}
+</style>
+
+<script>
+let cart = [];
+let selectedProduct = null;
+let selectedSize = null;
+let currentQuantity = 1;
+let currentCategory = localStorage.getItem('currentCategory') || '';
+
+// Cart functions
+function loadCart() {
+  const saved = localStorage.getItem('cart');
+  if (saved) {
+    cart = JSON.parse(saved);
+  }
+  updateCartUI();
+}
+
+function saveCart() {
+  localStorage.setItem('cart', JSON.stringify(cart));
+}
+
+function addToCart(productId, productName, productImage, productPrice, quantity = 1, sizeId = null, sizeName = null) {
+  const existingItem = cart.find(item => 
+    item.productId === productId && item.sizeId === sizeId
+  );
+  
+  if (existingItem) {
+    existingItem.quantity += quantity;
+  } else {
+    cart.push({
+      productId,
+      productName,
+      productImage,
+      productPrice,
+      quantity,
+      sizeId,
+      sizeName
+    });
+  }
+  
+  saveCart();
+  updateCartUI();
+}
+
+function removeFromCart(productId, sizeId = null) {
+  cart = cart.filter(item => !(item.productId === productId && item.sizeId === sizeId));
+  saveCart();
+  updateCartUI();
+}
+
+function updateCartUI() {
+  const cartCount = document.getElementById('cartCount');
+  const cartTotal = document.getElementById('cartTotal');
+  const cartItemsCount = document.getElementById('cartItemsCount');
+  const cartItems = document.getElementById('cartItems');
+  const cartSummary = document.getElementById('cartSummary');
+  
+  let total = 0;
+  let totalItems = 0;
+  
+  cartItems.innerHTML = '';
+  
+  if (cart.length === 0) {
+    cartItems.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--muted);">السلة فارغة</div>';
+  } else {
+    cart.forEach(item => {
+      const itemTotal = (item.productPrice + (item.sizeId ? getSizePrice(item.sizeId) : 0)) * item.quantity;
+      total += itemTotal;
+      totalItems += item.quantity;
+      
+      const cartItem = document.createElement('div');
+      cartItem.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1);';
+      cartItem.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="${item.productImage}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px;">
+          <div>
+            <div style="font-weight: 600; font-size: 0.9em;">${item.productName}</div>
+            ${item.sizeName ? `<div style="font-size: 0.8em; opacity: 0.8;">${item.sizeName}</div>` : ''}
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-weight: 600;">${itemTotal.toFixed(2)} د.ل</span>
+          <button onclick="removeFromCart(${item.productId}, ${item.sizeId || 'null'})" style="background: rgba(255,255,255,0.2); color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em;">حذف</button>
+        </div>
+      `;
+      cartItems.appendChild(cartItem);
+    });
+  }
+  
+  cartTotal.textContent = total.toFixed(2);
+  cartCount.textContent = cart.length;
+  cartItemsCount.textContent = `${totalItems} عنصر`;
+}
+
+function getSizePrice(sizeId) {
+  const sizeOption = document.querySelector(`[data-size-id="${sizeId}"]`);
+  return sizeOption ? parseFloat(sizeOption.dataset.price) : 0;
+}
+
+// Category switching - Direct approach
+function switchCategory(categoryName) {
+  console.log('=== switchCategory called ===');
+  console.log('Category name:', categoryName);
+  
+  // Get all sections by ID
+  const allSections = document.querySelectorAll('[id^="category-"]');
+  console.log('Found sections by ID:', allSections.length);
+  
+  // Hide all sections
+  allSections.forEach((section, index) => {
+    console.log(`Section ${index}:`, section.id, 'data-category:', section.dataset.category, 'display:', section.style.display);
+    section.style.display = 'none';
+    section.style.visibility = 'hidden';
+    console.log(`After hiding - Section ${index} display:`, section.style.display);
+  });
+  
+  // Show selected section by data-category (only category-section elements)
+  const selectedSection = document.querySelector(`.category-section[data-category="${categoryName}"]`);
+  console.log('Selected section found:', selectedSection);
+  
+  if (selectedSection) {
+    selectedSection.style.display = 'block';
+    selectedSection.style.visibility = 'visible';
+    currentCategory = categoryName;
+    try{ localStorage.setItem('currentCategory', currentCategory); }catch(e){}
+    console.log('Successfully switched to:', categoryName);
+    console.log('Section display after show:', selectedSection.style.display);
+    console.log('Section visibility after show:', selectedSection.style.visibility);
+  } else {
+    console.error('Section not found for category:', categoryName);
+    // Try alternative approach
+    console.log('Trying alternative approach...');
+    const altSection = document.querySelector(`#category-1, #category-2, #category-3`);
+    if (altSection) {
+      console.log('Found alternative section:', altSection);
+    }
+  }
+  
+  // Update tab styles
+  document.querySelectorAll('.category-tab').forEach(tab => {
+    if (tab.dataset.category === categoryName) {
+      tab.style.background = 'var(--primary)';
+      tab.style.color = 'white';
+      tab.style.borderColor = 'var(--primary)';
+    } else {
+      tab.style.background = 'white';
+      tab.style.color = 'var(--text)';
+      tab.style.borderColor = 'var(--border)';
+    }
+  });
+  
+  // Hide selection controls
+  const selectionControls = document.getElementById('selectionControls');
+  if (selectionControls) {
+    selectionControls.style.display = 'none';
+  }
+  
+  // Reset selected product
+  selectedProduct = null;
+  selectedSize = null;
+  
+  console.log('=== switchCategory finished ===');
+}
+
+// Product selection
+function selectProduct(productId, productName, productImage, productPrice) {
+  selectedProduct = {
+    id: productId,
+    name: productName,
+    image: productImage,
+    price: productPrice
+  };
+  
+  // Show selection controls
+  document.getElementById('selectionControls').style.display = 'block';
+  
+  // Hide size selection for all categories (no special handling)
+  const sizeSelection = document.getElementById('sizeSelection');
+  sizeSelection.style.display = 'none';
+  
+  // Reset quantity and size
+  currentQuantity = 1;
+  selectedSize = null;
+  document.getElementById('quantityInput').value = currentQuantity;
+  
+  // Clear size selection
+  document.querySelectorAll('.size-option').forEach(option => {
+    option.classList.remove('selected');
+  });
+}
+
+
+function selectSize(sizeId) {
+  selectedSize = sizeId;
+  
+  // Update size selection UI
+  document.querySelectorAll('.size-option').forEach(option => {
+    option.classList.remove('selected');
+  });
+  
+  const selectedOption = document.querySelector(`[data-size-id="${sizeId}"]`);
+  if (selectedOption) {
+    selectedOption.classList.add('selected');
+  }
+}
+
+function changeQuantity(delta) {
+  const quantityInput = document.getElementById('quantityInput');
+  let currentValue = parseInt(quantityInput.value, 10) || 1;
+  currentValue = Math.max(1, currentValue + delta);
+  quantityInput.value = currentValue;
+  currentQuantity = currentValue;
+}
+
+function updateQuantityFromInput() {
+    const quantityInput = document.getElementById('quantityInput');
+    let value = parseInt(quantityInput.value, 10);
+    if (isNaN(value) || value < 1) {
+        value = 1;
+        quantityInput.value = value;
+    }
+    currentQuantity = value;
+}
+
+function addSelectedToCart() {
+  if (!selectedProduct) return;
+  
+  // No special handling for any category
+  addToCart(
+    selectedProduct.id,
+    selectedProduct.name,
+    selectedProduct.image,
+    selectedProduct.price,
+    currentQuantity,
+    null, // no size selection
+    null  // no size name
+  );
+  
+  // Hide selection controls
+  document.getElementById('selectionControls').style.display = 'none';
+  
+  // Show success message
+  showNotification('تم إضافة المنتج للسلة!', 'success');
+}
+
+
+// Toggle functions
+function toggleCartDetails() {
+  const cartDetails = document.getElementById('cartDetails');
+  const toggleBtn = document.getElementById('toggleCartBtn');
+  
+  if (!cartDetails || !toggleBtn) {
+    console.error('Cart elements not found');
+    return;
+  }
+  
+  if (cartDetails.style.display === 'none' || cartDetails.style.display === '') {
+    cartDetails.style.display = 'block';
+    toggleBtn.textContent = 'إخفاء التفاصيل';
+  } else {
+    cartDetails.style.display = 'none';
+    toggleBtn.textContent = 'عرض التفاصيل';
+  }
+}
+
+function toggleMyOrders() {
+  const myOrdersSection = document.getElementById('myOrdersSection');
+  const productsContainer = document.querySelector('.products-container');
+  
+  if (myOrdersSection.classList.contains('show')) {
+    // Hide orders, show products
+    myOrdersSection.classList.remove('show');
+    productsContainer.style.display = 'block';
+  } else {
+    // Show orders, hide products
+    myOrdersSection.classList.add('show');
+    productsContainer.style.display = 'none';
+    // Check for notifications when opening orders (only once)
+    if (!myOrdersSection.dataset.checked) {
+      checkOrderNotifications();
+      myOrdersSection.dataset.checked = 'true';
+    }
+  }
+}
+
+// Notification functions
+function showNotification(message, type = 'info') {
+  const notification = document.createElement('div');
+  notification.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: ${type === 'success' ? 'var(--success)' : 'var(--primary)'};
+    color: white;
+    padding: 16px 24px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    z-index: 10000;
+    font-weight: 600;
+    max-width: 300px;
+  `;
+  notification.textContent = message;
+  document.body.appendChild(notification);
+  
+  // Remove after 5 seconds
+  setTimeout(() => {
+    notification.remove();
+  }, 5000);
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+  console.log('=== DOM Content Loaded ===');
+  loadCart();
+  
+  // Debug: Check what we have
+  const categoryTabs = document.querySelectorAll('.category-tab');
+  const categorySections = document.querySelectorAll('.category-section');
+  const categorySectionsById = document.querySelectorAll('[id^="category-"]');
+  console.log('Found category tabs:', categoryTabs.length);
+  console.log('Found category sections:', categorySections.length);
+  console.log('Found category sections by ID:', categorySectionsById.length);
+  
+  categoryTabs.forEach((tab, index) => {
+    console.log(`Tab ${index}:`, tab.dataset.category);
+  });
+  
+  categorySections.forEach((section, index) => {
+    console.log(`Section ${index}:`, section.dataset.category, 'display:', section.style.display);
+  });
+  
+  categorySectionsById.forEach((section, index) => {
+    console.log(`Section by ID ${index}:`, section.id, 'data-category:', section.dataset.category, 'display:', section.style.display);
+  });
+  
+  // Initialize first category tab as active
+  const firstCategory = document.querySelector('.category-tab');
+  if (firstCategory) {
+    console.log('First category tab:', firstCategory.dataset.category);
+    firstCategory.style.background = 'var(--primary)';
+    firstCategory.style.color = 'white';
+    firstCategory.style.borderColor = 'var(--primary)';
+  } else {
+    console.error('No category tabs found!');
+  }
+  
+  // Restore previously selected category if any
+  if(currentCategory){
+    // If exists, switch to it after DOM is ready
+    const exists = document.querySelector(`.category-section[data-category="${currentCategory}"]`);
+    if(exists){
+      switchCategory(currentCategory);
+    }
+  }
+  // If none stored, ensure first tab styled only, but do not force switch
+  
+  console.log('=== DOM Content Loaded finished ===');
+
+  // Size selection
+  document.querySelectorAll('.size-option').forEach(option => {
+    option.addEventListener('click', function() {
+      selectSize(this.dataset.sizeId);
+    });
+  });
+
+  // Toggle cart details
+  const toggleCartBtn = document.getElementById('toggleCartBtn');
+  if (toggleCartBtn) {
+    toggleCartBtn.addEventListener('click', toggleCartDetails);
+    console.log('Cart toggle button event listener added');
+  } else {
+    console.error('Cart toggle button not found');
+  }
+  
+  // Check for order status updates every 30 seconds
+  setInterval(checkOrderStatus, 30000);
+
+  // Run a quick silent check immediately on load
+  try { checkOrderStatusSilent(); } catch(e) {}
+  
+  // Show notification function
+  function showNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    notification.textContent = message;
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+      notification.remove();
+    }, 5000);
+  }
+
+  // Checkout button
+  document.getElementById('checkoutBtn').addEventListener('click', function() {
+    if (cart.length === 0) {
+      alert('السلة فارغة');
+      return;
+    }
+    
+    fetch('/orders/submit', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        items: cart
+      })
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      if (data.success) {
+        showNotification('تم إرسال الطلب بنجاح! سيتم مراجعته من قبل المسؤول', 'success');
+        cart = [];
+        saveCart();
+        updateCartUI();
+        setTimeout(() => location.reload(), 2000);
+      } else {
+        showNotification('حدث خطأ: ' + data.message, 'error');
+      }
+    })
+    .catch(error => {
+      console.error('Error:', error);
+      showNotification('حدث خطأ في إرسال الطلب: ' + error.message, 'error');
+    });
+  });
+});
+
+// Check order status updates
+function checkOrderStatus() {
+  fetch('/user/orders/status')
+    .then(response => response.json())
+    .then(data => {
+      if (data.updated && data.orders && data.orders.length > 0) {
+        const latestOrder = data.orders[0];
+        const lastNotificationKey = 'lastOrderNotification_' + latestOrder.id + '_' + latestOrder.status;
+        const lastNotification = localStorage.getItem(lastNotificationKey);
+        
+        // Only show notification if we haven't shown it for this order status before
+        if (!lastNotification) {
+          if (latestOrder.status === 'accepted') {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toLocaleDateString('ar-SA', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+              calendar: 'gregory'
+            });
+            showNotification(`تم استلام وتأكيد طلبك! سيكون جاهزاً في اليوم التالي بتاريخ ${tomorrowStr}`, 'success');
+            localStorage.setItem(lastNotificationKey, 'true');
+          } else if (latestOrder.status === 'rejected') {
+            showNotification('تم رفض طلبك. يرجى مراجعة التفاصيل وإعادة المحاولة.', 'error');
+            localStorage.setItem(lastNotificationKey, 'true');
+          }
+        }
+        
+        // Update orders display without reloading the page
+        updateOrdersDisplay();
+      } else {
+        // No updates, just update display silently
+        updateOrdersDisplay();
+      }
+
+      // Show any user events (e.g., item removed by admin)
+      if (data.events && Array.isArray(data.events)) {
+        data.events.forEach(ev => {
+          if (ev.event_type === 'item_removed') {
+            const name = ev.payload && ev.payload.product_name ? ev.payload.product_name : 'صنف';
+            showNotification(`تم إلغاء الصنف ${name} من قبل المسؤول بسبب عدم توفره حالياً`, 'error');
+          }
+        });
+      }
+    })
+    .catch(error => {
+      console.log('Error checking order status:', error);
+      showNotification('حدث خطأ في فحص الإشعارات', 'error');
+    });
+}
+
+// Update orders display without reloading
+function updateOrdersDisplay() {
+  // Fetch fresh orders data from API
+  fetch('/user/orders/status')
+    .then(response => response.json())
+    .then(data => {
+      if (data.orders && data.orders.length > 0) {
+        const ordersContainer = document.getElementById('myOrders');
+        if (ordersContainer) {
+          // Update timestamp or minimal UI without page reload
+          // For simplicity now, do nothing disruptive; user opens details manually
+        }
+      }
+    })
+    .catch(error => {
+      console.log('Error updating orders display:', error);
+    });
+}
+
+// Check order status silently without reloading
+function checkOrderStatusSilent() {
+  fetch('/user/orders/status')
+    .then(response => response.json())
+    .then(data => {
+      if (data.updated && data.orders && data.orders.length > 0) {
+        const latestOrder = data.orders[0];
+        const lastNotificationKey = 'lastOrderNotification_' + latestOrder.id + '_' + latestOrder.status;
+        const lastNotification = localStorage.getItem(lastNotificationKey);
+        
+        // Only show notification if we haven't shown it for this order status before
+        if (!lastNotification) {
+          if (latestOrder.status === 'accepted') {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toLocaleDateString('ar-SA', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+              calendar: 'gregory'
+            });
+            showNotification(`تم استلام وتأكيد طلبك! سيكون جاهزاً في اليوم التالي بتاريخ ${tomorrowStr}`, 'success');
+            localStorage.setItem(lastNotificationKey, 'true');
+          } else if (latestOrder.status === 'rejected') {
+            showNotification('تم رفض طلبك. يرجى مراجعة التفاصيل وإعادة المحاولة.', 'error');
+            localStorage.setItem(lastNotificationKey, 'true');
+          }
+        }
+      }
+      // Also process user events here (e.g., item removed by admin)
+      if (data.events && Array.isArray(data.events)) {
+        data.events.forEach(ev => {
+          if (ev.event_type === 'item_removed') {
+            const name = ev.payload && ev.payload.product_name ? ev.payload.product_name : 'صنف';
+            showNotification(`تم إلغاء الصنف ${name} من قبل المسؤول بسبب عدم توفره حالياً`, 'error');
+          }
+        });
+      }
+    })
+    .catch(error => {
+      console.log('Error checking order status:', error);
+    });
+}
+
+// Check order notifications manually
+function checkOrderNotifications() {
+  // Only show loading message if not already checking
+  if (!window.checkingNotifications) {
+    window.checkingNotifications = true;
+    checkOrderStatusSilent();
+    // Reset flag after 3 seconds
+    setTimeout(() => {
+      window.checkingNotifications = false;
+    }, 3000);
+  }
+}
+
+// Edit order function
+function editOrder(orderId) {
+  // Get order details
+  fetch(`/api/orders/${orderId}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.order && data.items) {
+        // Convert order items back to cart format
+        const cartItems = data.items.map(item => ({
+          productId: item.product_id,
+          productName: item.product_name,
+          productImage: '/static/uploads/placeholder.jpg', // Default image
+          productPrice: 0, // Will be calculated
+          quantity: item.quantity,
+          sizeId: item.variant_id,
+          sizeName: item.variant_name
+        }));
+        
+        // Load items into cart
+        cart = cartItems;
+        saveCart();
+        updateCartUI();
+        
+        // Show cart and hide orders
+        document.getElementById('myOrdersSection').classList.remove('show');
+        document.querySelector('.products-container').style.display = 'block';
+        
+        // Show success message
+        showNotification('تم تحميل الطلبية للتعديل. يمكنك تعديل الكميات أو إضافة منتجات جديدة.', 'success');
+        
+        // Scroll to top
+        window.scrollTo(0, 0);
+      }
+    })
+    .catch(error => {
+      console.error('Error loading order:', error);
+      showNotification('حدث خطأ في تحميل الطلبية للتعديل', 'error');
+    });
+}
+
+// View order details
+function viewOrderDetails(orderId) {
+  fetch(`/api/orders/${orderId}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.order && data.items) {
+        const modal = document.createElement('div');
+        modal.style.cssText = `
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(0,0,0,0.5);
+          z-index: 10000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+        `;
+        
+        modal.innerHTML = `
+          <div style="background: white; border-radius: 12px; padding: 24px; max-width: 500px; width: 100%; max-height: 80vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <h3 style="margin: 0;">تفاصيل الطلب #${data.order.id}</h3>
+              <button onclick="this.closest('.modal').remove()" style="background: none; border: none; font-size: 1.5em; cursor: pointer;">&times;</button>
+            </div>
+            
+            <div style="margin-bottom: 16px;">
+              <p><strong>تاريخ الطلب:</strong> ${data.order.created_at}</p>
+              <p><strong>الحالة:</strong> 
+                <span class="status-badge status-${data.order.status}">
+                  ${data.order.status === 'pending' ? 'في الانتظار' : 
+                    data.order.status === 'accepted' ? 'تم قبولها' : 'مرفوض'}
+                </span>
+              </p>
+            </div>
+            
+            <div>
+              <h4>المنتجات:</h4>
+              <div style="margin-top: 12px;">
+                ${data.items.map(item => `
+                  <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;">
+                    <span>${item.product_name}${item.variant_name ? ' - ' + item.variant_name : ''} x${item.quantity}</span>
+                    <span>${(item.unit_price * item.quantity).toFixed(2)} د.ل</span>
+                  </div>
+                `).join('')}
+              </div>
+              
+              <div style="margin-top: 16px; padding-top: 16px; border-top: 2px solid var(--primary); display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1em;">
+                <span>الإجمالي:</span>
+                <span>${data.items.reduce((total, item) => total + (item.unit_price * item.quantity), 0).toFixed(2)} د.ل</span>
+              </div>
+            </div>
+            
+            <div style="margin-top: 20px; display: flex; gap: 8px; justify-content: flex-end;">
+              <button onclick="this.closest('.modal').remove()" class="btn" style="background: var(--muted); color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer;">
+                إغلاق
+              </button>
+            </div>
+          </div>
+        `;
+        
+        modal.className = 'modal';
+        document.body.appendChild(modal);
+      }
+    })
+    .catch(error => {
+      console.error('Error loading order details:', error);
+      showNotification('حدث خطأ في تحميل تفاصيل الطلب', 'error');
+    });
+}
+</script>
+{% endblock %}

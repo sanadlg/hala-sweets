@@ -1,12 +1,16 @@
-{% extends 'base.html' %}
+{% extends 'admin_base.html' %}
 {% block title %}تقرير الفرع{% endblock %}
-{% block content %}
+{% block admin_content %}
 <div class="card">
+  <h2 style="display: flex; align-items: center; gap: 12px;">
+    <span style="font-size: 1.5em;">📊</span>
+    تقرير الفرع
+  </h2>
   <form method="get">
-    <label>اختر الفرع</label>
-    <select name="branch" onchange="this.form.submit()">
-      {% for b in branches %}
-        <option value="{{ b }}" {% if b == selected_branch %}selected{% endif %}>{{ b }}</option>
+    <label>اختر العميل</label>
+    <select name="user" onchange="this.form.submit()">
+      {% for u in users %}
+        <option value="{{ u }}" {% if u == selected_user %}selected{% endif %}>{{ u }}</option>
       {% endfor %}
     </select>
     <div class="row" style="margin-top:8px">
@@ -17,22 +21,29 @@
     </div>
   </form>
   <div style="margin-top:10px; display:flex; gap:8px">
-    {% if selected_branch %}
+    {% if selected_user %}
       <a class="btn" href="#" id="printBtn">طباعة</a>
-      <a class="btn primary no-print" href="{{ url_for('report_branch_export', branch=selected_branch, date=selected_date) }}">تصدير CSV</a>
+      <a class="btn primary no-print" href="{{ url_for('report_branch_export', user=selected_user, date=selected_date) }}">تصدير CSV</a>
     {% endif %}
   </div>
 </div>
 
 <div class="card" style="margin-top:12px">
-  <h3 class="section-title">الفاتورة التفصيلية — {{ selected_branch or 'لا يوجد' }} — {{ selected_date }}</h3>
+  <h3 class="section-title">الفاتورة التفصيلية — {{ selected_user or 'لا يوجد' }} — {{ selected_date }}</h3>
   {% if grouped %}
     {% for cat, items in grouped.items() %}
       <h4 style="margin:8px 0">تصنيف: {{ cat }}</h4>
       <div class="list">
         {% for r in items %}
           <div class="product" style="justify-content:space-between">
-            <div>{{ r.product_name }}</div>
+            <div>
+              <div><strong>{{ r.product_name }}</strong></div>
+              {% if r.variant_name %}
+                <div class="muted" style="font-size:0.9em">
+                  {{ r.variant_name }}{% if r.size %} - {{ r.size }}{% endif %}
+                </div>
+              {% endif %}
+            </div>
             <div class="muted">كمية: {{ r.total_qty }}</div>
             <div>{{ '%.2f'|format(r.total_amount or 0) }} د.ل</div>
           </div>

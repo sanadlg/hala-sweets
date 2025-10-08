@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+{% block title %}دفع دين - {{ customer.full_name }}{% endblock %}
+{% block content %}
+<div style="max-width: 900px; margin: 0 auto; padding: 20px;">
+  <!-- Header -->
+  <div class="card" style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 style="margin: 0 0 8px 0;">💰 دفع دين</h2>
+        <p style="margin: 0; opacity: 0.9;">{{ customer.full_name }}</p>
+      </div>
+      <button onclick="window.close()" class="btn" style="background: rgba(255,255,255,0.2); color: white; border: none;">
+        ✕ إغلاق
+      </button>
+    </div>
+  </div>
+
+  <!-- Customer Info & Balance -->
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📋 معلومات الزبون</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+      <div>
+        <p style="margin: 0; color: var(--muted); font-size: 0.9em;">الاسم</p>
+        <p style="margin: 4px 0 0 0; font-weight: bold;">{{ customer.full_name }}</p>
+      </div>
+      {% if customer.phone %}
+      <div>
+        <p style="margin: 0; color: var(--muted); font-size: 0.9em;">الهاتف</p>
+        <p style="margin: 4px 0 0 0; font-weight: bold;">{{ customer.phone }}</p>
+      </div>
+      {% endif %}
+      <div>
+        <p style="margin: 0; color: var(--muted); font-size: 0.9em;">المستحق الحالي</p>
+        <p style="margin: 4px 0 0 0; font-weight: bold; font-size: 1.5em; color: {% if current_balance > 0 %}var(--danger){% elif current_balance < 0 %}var(--success){% else %}var(--muted){% endif %};">
+          {{ current_balance }} د.ل
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Form -->
+  {% if current_balance > 0 %}
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">💳 تسديد الدين</h3>
+    
+    <form id="paymentForm">
+      <div style="display: grid; gap: 16px;">
+        <div>
+          <label style="display: block; margin-bottom: 8px; font-weight: bold;">المبلغ المدفوع (د.ل)</label>
+          <input type="number" 
+                 id="payment_amount" 
+                 min="0" 
+                 max="{{ current_balance }}"
+                 step="0.01"
+                 placeholder="أدخل المبلغ"
+                 style="width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 8px; font-size: 1.1em;"
+                 required>
+          <small style="color: var(--muted); display: block; margin-top: 4px;">
+            الحد الأقصى: {{ current_balance }} د.ل
+          </small>
+        </div>
+
+        <div>
+          <label style="display: block; margin-bottom: 8px; font-weight: bold;">ملاحظات (اختياري)</label>
+          <textarea id="notes" 
+                    rows="3" 
+                    placeholder="ملاحظات إضافية..."
+                    style="width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 8px; font-family: inherit;"></textarea>
+        </div>
+
+        <div id="balancePreview" style="background: var(--light-bg); padding: 16px; border-radius: 8px; display: none;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span>المستحق الحالي:</span>
+            <strong style="color: var(--danger);">{{ current_balance }} د.ل</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span>المبلغ المدفوع:</span>
+            <strong id="previewAmount" style="color: var(--success);">0 د.ل</strong>
+          </div>
+          <div style="border-top: 2px solid var(--border); padding-top: 8px; margin-top: 8px;">
+            <div style="display: flex; justify-content: space-between;">
+              <span style="font-weight: bold;">المستحق الجديد:</span>
+              <strong id="previewNewBalance" style="font-size: 1.2em; color: var(--primary);">{{ current_balance }} د.ل</strong>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; justify-content: flex-end;">
+          <button type="button" onclick="window.close()" class="btn" style="background: var(--muted); color: white;">
+            إلغاء
+          </button>
+          <button type="submit" class="btn primary" style="background: var(--success); color: white;">
+            💰 تسديد الدفع
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+  {% else %}
+  <div class="card" style="background: #d1fae5; border: 2px solid #10b981;">
+    <div style="text-align: center; padding: 40px;">
+      <div style="font-size: 3em; margin-bottom: 16px;">✅</div>
+      <h3 style="color: #10b981; margin: 0 0 8px 0;">لا يوجد دين</h3>
+      <p style="color: #059669; margin: 0;">هذا الزبون ليس عليه أي دين مستحق</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Payment History -->
+  {% if payments %}
+  <div class="card">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">📜 سجل الدفعات</h3>
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--light-bg);">
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">التاريخ</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">المبلغ</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">الملاحظات</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">الكاشير</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الإيصال</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for payment in payments %}
+          <tr>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ payment.payment_date }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); font-weight: bold; color: var(--success);">
+              {{ payment.amount }} د.ل
+            </td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border); color: var(--muted);">
+              {{ payment.notes or '-' }}
+            </td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ payment.pos_user_name or '-' }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">
+              <a href="{{ url_for('pos_payment_receipt', payment_id=payment.id) }}" target="_blank" class="btn" style="font-size: 0.9em; padding: 4px 12px;">
+                🖨️ طباعة
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+const currentBalance = {{ current_balance }};
+const paymentInput = document.getElementById('payment_amount');
+const balancePreview = document.getElementById('balancePreview');
+const previewAmount = document.getElementById('previewAmount');
+const previewNewBalance = document.getElementById('previewNewBalance');
+
+// Update preview when amount changes
+if (paymentInput) {
+  paymentInput.addEventListener('input', function() {
+    const amount = parseFloat(this.value) || 0;
+    
+    if (amount > 0) {
+      balancePreview.style.display = 'block';
+      previewAmount.textContent = amount.toFixed(2) + ' د.ل';
+      const newBalance = currentBalance - amount;
+      previewNewBalance.textContent = newBalance.toFixed(2) + ' د.ل';
+      previewNewBalance.style.color = newBalance > 0 ? 'var(--danger)' : (newBalance < 0 ? 'var(--success)' : 'var(--muted)');
+    } else {
+      balancePreview.style.display = 'none';
+    }
+  });
+}
+
+// Handle form submission
+const paymentForm = document.getElementById('paymentForm');
+if (paymentForm) {
+  paymentForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const paymentAmount = parseFloat(paymentInput.value) || 0;
+    const notes = document.getElementById('notes').value;
+    
+    if (paymentAmount <= 0) {
+      alert('يرجى إدخال مبلغ صحيح');
+      return;
+    }
+    
+    if (paymentAmount > currentBalance) {
+      alert('المبلغ المدفوع أكبر من الدين المستحق');
+      return;
+    }
+    
+    if (!confirm(`هل تريد تسديد مبلغ ${paymentAmount} د.ل؟`)) {
+      return;
+    }
+    
+    // Disable submit button
+    const submitBtn = this.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'جاري المعالجة...';
+    
+    try {
+      const response = await fetch('{{ url_for("pos_process_debt_payment", user_id=customer.id) }}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          payment_amount: paymentAmount,
+          notes: notes
+        })
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        alert(result.message);
+        // Open receipt in new window
+        if (result.receipt_url) {
+          window.open(result.receipt_url, '_blank');
+        }
+        // Reload page to show updated balance
+        window.location.reload();
+      } else {
+        alert('خطأ: ' + result.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = '💰 تسديد الدفع';
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('حدث خطأ في الاتصال');
+      submitBtn.disabled = false;
+      submitBtn.textContent = '💰 تسديد الدفع';
+    }
+  });
+}
+</script>
+{% endblock %}

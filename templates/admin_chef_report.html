@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+{% block title %}تقرير الشيف{% endblock %}
+{% block content %}
+<div style="max-width: 1400px; margin: 0 auto; padding: 20px;">
+  <!-- Header -->
+  <div class="card" style="background: linear-gradient(135deg, #059669, #047857); color: white; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h2 style="margin: 0;">👨‍🍳 تقرير الشيف</h2>
+      <a href="{{ url_for('dashboard') }}" class="btn" style="background: rgba(255,255,255,0.2); color: white; border: none;">
+        ← العودة للوحة التحكم
+      </a>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="card" style="margin-bottom: 20px;">
+    <form method="GET" style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: end;">
+      <div>
+        <label style="display: block; margin-bottom: 8px; font-weight: bold;">اختر الشيف</label>
+        <select name="chef_id" class="form-control" required>
+          <option value="">-- اختر شيف --</option>
+          {% for chef in chefs %}
+            <option value="{{ chef.id }}" {% if chef.id == selected_chef_id %}selected{% endif %}>
+              {{ chef.full_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      
+      <div>
+        <label style="display: block; margin-bottom: 8px; font-weight: bold;">التاريخ</label>
+        <input type="date" name="date" value="{{ selected_date }}" class="form-control" required>
+      </div>
+      
+      <div>
+        <button type="submit" class="btn primary">🔍 عرض التقرير</button>
+      </div>
+    </form>
+  </div>
+
+  {% if chef_data %}
+  <!-- Chef Summary -->
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 16px 0;">📊 ملخص الشيف - {{ chef_data.chef.full_name }}</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+      <div style="background: #f0fdf4; padding: 16px; border-radius: 8px; border-right: 4px solid #10b981;">
+        <p style="margin: 0; color: #059669; font-size: 0.9em;">الأصناف المستلمة</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #10b981;">{{ chef_data.received_count }}</p>
+      </div>
+      
+      <div style="background: #fef2f2; padding: 16px; border-radius: 8px; border-right: 4px solid #ef4444;">
+        <p style="margin: 0; color: #dc2626; font-size: 0.9em;">الأصناف غير المستلمة</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #ef4444;">{{ chef_data.not_received_count }}</p>
+      </div>
+      
+      <div style="background: #eff6ff; padding: 16px; border-radius: 8px; border-right: 4px solid #3b82f6;">
+        <p style="margin: 0; color: #2563eb; font-size: 0.9em;">إجمالي اليد العاملة</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #3b82f6;">{{ chef_data.total_labor }} د.ل</p>
+      </div>
+      
+      <div style="background: #fef3c7; padding: 16px; border-radius: 8px; border-right: 4px solid #f59e0b;">
+        <p style="margin: 0; color: #d97706; font-size: 0.9em;">الخسائر المحتملة</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #f59e0b;">{{ chef_data.total_loss }} د.ل</p>
+      </div>
+      
+      <div style="background: #f3e8ff; padding: 16px; border-radius: 8px; border-right: 4px solid #a855f7;">
+        <p style="margin: 0; color: #9333ea; font-size: 0.9em;">رصيد الشيف</p>
+        <p style="margin: 4px 0 0 0; font-size: 1.8em; font-weight: bold; color: #a855f7;">{{ chef_data.chef_balance }} د.ل</p>
+      </div>
+    </div>
+    
+    <!-- Pay Salary Button -->
+    {% if chef_data.chef_balance > 0 %}
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--border);">
+      <button onclick="openPaySalary()" class="btn" style="background: #10b981; color: white; font-size: 1.1em;">
+        💰 دفع مرتب
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Received Items -->
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 16px 0; color: #10b981;">✅ الأصناف المستلمة</h3>
+    {% if received_items %}
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--light-bg);">
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">المنتج</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">المطلوب</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">المستلم</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الفرق</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">تكلفة اليد العاملة</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الإجمالي</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">الزبون</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">المشرف</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in received_items %}
+          <tr>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">
+              {{ item.product_name }}
+              {% if item.variant_name %}
+                <span style="color: var(--muted); font-size: 0.9em;">({{ item.variant_name }})</span>
+              {% endif %}
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">{{ item.required_quantity }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); font-weight: bold; color: #10b981;">
+              {{ item.received_quantity }}
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); color: {% if item.difference_quantity > 0 %}#ef4444{% else %}#10b981{% endif %};">
+              {{ item.difference_quantity }}
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">{{ item.labor_cost }} د.ل</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); font-weight: bold; color: #3b82f6;">
+              {{ item.total_labor }} د.ل
+            </td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ item.customer_name }}</td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ item.supervisor_name }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr style="background: #f0fdf4; font-weight: bold;">
+            <td colspan="5" style="padding: 12px; text-align: left; border-top: 2px solid #10b981;">الإجمالي:</td>
+            <td style="padding: 12px; text-align: center; border-top: 2px solid #10b981; color: #10b981; font-size: 1.2em;">
+              {{ chef_data.total_labor }} د.ل
+            </td>
+            <td colspan="2" style="padding: 12px; border-top: 2px solid #10b981;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--muted); padding: 40px;">لا توجد أصناف مستلمة</p>
+    {% endif %}
+  </div>
+
+  <!-- Not Received Items -->
+  <div class="card">
+    <h3 style="margin: 0 0 16px 0; color: #ef4444;">❌ الأصناف غير المستلمة (خسائر محتملة)</h3>
+    {% if not_received_items %}
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: var(--light-bg);">
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">المنتج</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الكمية</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">تكلفة اليد العاملة</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid var(--border);">الخسارة المحتملة</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">الزبون</th>
+            <th style="padding: 12px; text-align: right; border-bottom: 2px solid var(--border);">تاريخ الطلب</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in not_received_items %}
+          <tr>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">
+              {{ item.product_name }}
+              {% if item.variant_name %}
+                <span style="color: var(--muted); font-size: 0.9em;">({{ item.variant_name }})</span>
+              {% endif %}
+            </td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">{{ item.quantity }}</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border);">{{ item.labor_cost }} د.ل</td>
+            <td style="padding: 12px; text-align: center; border-bottom: 1px solid var(--border); font-weight: bold; color: #ef4444;">
+              {{ item.potential_loss }} د.ل
+            </td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ item.customer_name }}</td>
+            <td style="padding: 12px; border-bottom: 1px solid var(--border);">{{ item.created_at[:16] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr style="background: #fef2f2; font-weight: bold;">
+            <td colspan="3" style="padding: 12px; text-align: left; border-top: 2px solid #ef4444;">إجمالي الخسائر:</td>
+            <td style="padding: 12px; text-align: center; border-top: 2px solid #ef4444; color: #ef4444; font-size: 1.2em;">
+              {{ chef_data.total_loss }} د.ل
+            </td>
+            <td colspan="2" style="padding: 12px; border-top: 2px solid #ef4444;"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: var(--muted); padding: 40px;">✅ جميع الأصناف تم استلامها</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="card">
+    <p style="text-align: center; color: var(--muted); padding: 40px;">اختر شيفاً لعرض التقرير</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Pay Salary Modal -->
+<div id="paySalaryModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; padding: 30px; border-radius: 12px; max-width: 500px; width: 90%;">
+    <h3 style="margin: 0 0 20px 0;">💰 دفع مرتب</h3>
+    <form id="paySalaryForm">
+      <div style="margin-bottom: 16px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: bold;">المبلغ (د.ل)</label>
+        <input type="number" id="salary_amount" step="0.01" min="0" max="{{ chef_data.chef_balance if chef_data else 0 }}" 
+               placeholder="أدخل المبلغ" class="form-control" required>
+        <small style="color: var(--muted); display: block; margin-top: 4px;">
+          الحد الأقصى: {{ chef_data.chef_balance if chef_data else 0 }} د.ل
+        </small>
+      </div>
+      
+      <div style="margin-bottom: 20px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: bold;">ملاحظات</label>
+        <textarea id="salary_notes" rows="3" placeholder="ملاحظات اختيارية..." class="form-control"></textarea>
+      </div>
+      
+      <div style="display: flex; gap: 12px; justify-content: flex-end;">
+        <button type="button" onclick="closePaySalary()" class="btn" style="background: var(--muted); color: white;">
+          إلغاء
+        </button>
+        <button type="submit" class="btn primary" style="background: #10b981; color: white;">
+          💰 دفع المرتب
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openPaySalary() {
+  document.getElementById('paySalaryModal').style.display = 'flex';
+}
+
+function closePaySalary() {
+  document.getElementById('paySalaryModal').style.display = 'none';
+}
+
+const paySalaryForm = document.getElementById('paySalaryForm');
+if (paySalaryForm) {
+  paySalaryForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const amount = parseFloat(document.getElementById('salary_amount').value);
+    const notes = document.getElementById('salary_notes').value;
+    
+    if (!amount || amount <= 0) {
+      alert('يرجى إدخال مبلغ صحيح');
+      return;
+    }
+    
+    if (!confirm(`هل تريد دفع مرتب بمبلغ ${amount} د.ل؟`)) {
+      return;
+    }
+    
+    try {
+      const response = await fetch('{{ url_for("admin_pay_chef_salary", chef_id=chef_data.chef.id if chef_data else 0) }}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amount,
+          notes: notes
+        })
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        alert(result.message + '\n\nالرصيد القديم: ' + result.old_balance + ' د.ل\nالمبلغ المدفوع: ' + result.paid_amount + ' د.ل\nالرصيد الجديد: ' + result.new_balance + ' د.ل');
+        window.location.reload();
+      } else {
+        alert('خطأ: ' + result.message);
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('حدث خطأ في الاتصال');
+    }
+  });
+}
+</script>
+{% endblock %}

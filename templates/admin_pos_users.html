@@ -1,0 +1,161 @@
+{% extends 'admin_base.html' %}
+{% block title %}إدارة نقاط البيع{% endblock %}
+{% block admin_content %}
+<div class="card">
+  <h2 style="display: flex; align-items: center; gap: 12px;">
+    <span style="font-size: 1.5em;">💳</span>
+    إدارة نقاط البيع
+  </h2>
+  
+  <!-- Add New POS User Form -->
+  <div style="background: var(--light-bg); padding: 20px; border-radius: 12px; margin-bottom: 24px;">
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">إضافة مستخدم نقطة بيع جديد</h3>
+    <form method="POST">
+      <div class="row">
+        <div>
+          <label for="full_name">الاسم الكامل:</label>
+          <input type="text" id="full_name" name="full_name" required>
+        </div>
+        <div>
+          <label for="username">اسم المستخدم:</label>
+          <input type="text" id="username" name="username" required>
+        </div>
+      </div>
+      
+      <div class="row">
+        <div>
+          <label for="password">كلمة المرور:</label>
+          <input type="password" id="password" name="password" required>
+        </div>
+        <div>
+          <label for="phone">رقم الهاتف:</label>
+          <input type="text" id="phone" name="phone">
+        </div>
+      </div>
+      
+      <button type="submit" class="btn primary" style="margin-top: 16px;">
+        إضافة مستخدم نقطة البيع
+      </button>
+    </form>
+  </div>
+
+  <!-- POS Users List -->
+  <div>
+    <h3 style="margin: 0 0 16px 0; color: var(--text);">قائمة مستخدمي نقاط البيع</h3>
+    
+    {% if pos_users %}
+      <div class="list">
+        {% for user in pos_users %}
+          <div class="card" style="margin-bottom: 12px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h4 style="margin: 0; color: var(--text);">{{ user.full_name }}</h4>
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>اسم المستخدم:</strong> {{ user.username }}
+                </p>
+                {% if user.phone %}
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>الهاتف:</strong> {{ user.phone }}
+                </p>
+                {% endif %}
+                <p style="margin: 4px 0; color: var(--muted); font-size: 0.9em;">
+                  <strong>تاريخ الإنشاء:</strong> {{ user.created_at }}
+                </p>
+              </div>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div>
+                  <span class="status-badge status-{{ 'active' if user.is_active else 'inactive' }}">
+                    {{ 'مفعل' if user.is_active else 'غير مفعل' }}
+                  </span>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button onclick="toggleUserStatus({{ user.id }}, {{ user.is_active }})" 
+                          class="btn" style="font-size: 0.8em; background: {{ 'var(--warning)' if user.is_active else 'var(--success)' }}; color: white;">
+                    {{ 'إلغاء التفعيل' if user.is_active else 'تفعيل' }}
+                  </button>
+                  <button onclick="deleteUser({{ user.id }}, '{{ user.full_name|e }}')" 
+                          class="btn danger" style="font-size: 0.8em;">
+                    حذف
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 40px; color: var(--muted);">
+        <div style="font-size: 3em; margin-bottom: 16px;">💳</div>
+        <h3>لا توجد مستخدمي نقاط بيع</h3>
+        <p>أضف مستخدمي نقاط البيع الجدد من النموذج أعلاه</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.status-active {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+</style>
+
+<script>
+function toggleUserStatus(userId, currentStatus) {
+  const action = currentStatus ? 'إلغاء التفعيل' : 'التفعيل';
+  if (confirm(`هل تريد ${action} هذا المستخدم؟`)) {
+    fetch(`/admin/pos-users/${userId}/toggle-status`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        alert(data.message);
+        location.reload();
+      } else {
+        alert('حدث خطأ: ' + data.message);
+      }
+    })
+    .catch(error => {
+      alert('حدث خطأ: ' + error);
+    });
+  }
+}
+
+function deleteUser(userId, userName) {
+  if (confirm(`هل تريد حذف المستخدم "${userName}"؟\n\nتحذير: هذا الإجراء لا يمكن التراجع عنه!`)) {
+    fetch(`/admin/pos-users/${userId}/delete`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      }
+    })
+    .then(response => {
+      if (response.ok) {
+        location.reload();
+      } else {
+        alert('حدث خطأ في حذف المستخدم');
+      }
+    })
+    .catch(error => {
+      alert('حدث خطأ: ' + error);
+    });
+  }
+}
+</script>
+{% endblock %}
