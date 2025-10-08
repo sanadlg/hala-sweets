@@ -77,9 +77,40 @@ python app.py
 - **نقطة البيع**: `pos_user` / `123456`
 - **الإدارة**: `admin` / `admin123`
 
-### ملاحظات:
-- تُنشأ قاعدة البيانات تلقائيًا باسم `app.db`
-- مسار الصور: `static/uploads`
-- يُستحسن تغيير `SECRET_KEY` داخل `app.py` قبل التشغيل في الإنتاج
-- النظام يدعم الإشعارات اللحظية باستخدام Server-Sent Events
+### النشر على Railway:
+
+1. **إنشاء حساب على Railway** (إذا لم يكن لديك):
+   - اذهب إلى [railway.app](https://railway.app)
+   - سجل حساب جديد أو سجل دخول
+
+2. **ربط مستودع GitHub**:
+   - انقر على "New Project"
+   - اختر "Deploy from GitHub repo"
+   - ابحث عن مستودعك `sanadlg/hala-sweets`
+   - انقر على "Deploy now"
+
+3. **إعداد متغيرات البيئة**:
+   في لوحة تحكم Railway، اذهب إلى:
+   - Project Settings > Variables
+   - أضف المتغيرات التالية:
+     ```
+     SECRET_KEY=your-secret-key-here
+     FLASK_ENV=production
+     ```
+
+4. **النشر التلقائي**:
+   - سيقوم Railway بالنشر تلقائيًا من مستودع GitHub
+   - يمكنك مراقبة سجل النشر في قسم "Deployments"
+
+5. **الوصول للتطبيق**:
+   - بعد النشر، ستجد رابط التطبيق في أعلى الصفحة
+   - سيكون شكله مثل: `https://your-app-name.railway.app`
+
+### ملاحظات مهمة للنشر:
+- تأكد من وجود ملف `railway.json` في جذر المشروع
+- Railway سيقوم بتثبيت المتطلبات من `requirements.txt` تلقائيًا
+- استخدم `Procfile` لتحديد كيفية تشغيل التطبيق
+- قاعدة البيانات ستُنشأ تلقائيًا بواسطة Railway
+
+
 
